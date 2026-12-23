@@ -1,0 +1,3543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%231f5440'/><rect x='6' y='9' width='20' height='14' rx='3' fill='%23faf4e8'/><rect x='9' y='12' width='14' height='6' rx='1' fill='%231f5440'/><circle cx='11' cy='21' r='2' fill='%23d59e3c'/><circle cx='21' cy='21' r='2' fill='%23d59e3c'/></svg>" />
+  <title>Saltlight Line — Ghibli Coastal Tram</title>
+  <style>
+    /* =====================================================================
+       Warm Indie Coastal Theme (Ghibli dusk sky + parchment brass HUD)
+       Performance rules: no background-attachment:fixed, no large blur,
+       CSS animations limited to transform and opacity.
+       ===================================================================== */
+    :root {
+      --parchment: rgba(250, 244, 232, 0.94);
+      --parchment-solid: #faf4e8;
+      --cedar: #1f2f2a;
+      --cedar-soft: rgba(31, 47, 42, 0.88);
+      --pine: #1f5440;
+      --pine-bright: #2e7c5d;
+      --terracotta: #c45638;
+      --terracotta-dark: #9c3f26;
+      --brass: #d59e3c;
+      --brass-soft: #f0d08a;
+      --sky-ink: #273230;
+      --muted: #5a665f;
+      --line: rgba(31, 47, 42, 0.16);
+      --good: #2d8a62;
+      --warn: #d48c28;
+      --bad: #c44a35;
+      --shadow: 0 8px 22px rgba(18, 22, 34, 0.24);
+      --font-serif: "Georgia", "Songti SC", "STSong", "Times New Roman", serif;
+      --font-sans: "Avenir Next", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b2048;
+      font-family: var(--font-sans);
+      color: var(--sky-ink);
+      user-select: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Full-screen fade curtain for Scene 1 <-> Scene 2 transitions */
+    #curtain {
+      position: fixed;
+      inset: 0;
+      background: #1b2040;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.45s ease;
+      z-index: 60;
+    }
+    #curtain.active {
+      opacity: 1;
+    }
+
+    /* Loading / fallback overlay */
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background: linear-gradient(180deg, #1b2048 0%, #3d3e72 58%, #cb815d 100%);
+      color: #faf4e8;
+      z-index: 80;
+      transition: opacity 0.55s ease;
+    }
+    #loading-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #loading-overlay h1 {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(26px, 4vw, 38px);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    #loading-overlay p {
+      margin: 0;
+      font-size: 15px;
+      opacity: 0.9;
+    }
+
+    /* =====================================================================
+       Scene 1: Driving HUD
+       ===================================================================== */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.35s ease;
+    }
+    #hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(260px, 430px) auto;
+      align-items: start;
+      gap: 14px;
+      padding: 16px 18px 0;
+    }
+
+    .panel {
+      background: var(--parchment);
+      border: 1px solid rgba(213, 158, 60, 0.45);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      pointer-events: auto;
+    }
+
+    /* Top-Left: Destination + Coins + Streak + Passengers + Condition */
+    .dest-card {
+      padding: 11px 15px;
+      max-width: 310px;
+    }
+    .dest-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .dest-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--terracotta);
+    }
+    .dest-name {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--cedar);
+      line-height: 1.15;
+    }
+    .stats-row {
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 600;
+      background: rgba(31, 47, 42, 0.08);
+      color: var(--cedar);
+      border: 1px solid rgba(31, 47, 42, 0.09);
+      white-space: nowrap;
+    }
+    .pill.coins {
+      background: rgba(213, 158, 60, 0.2);
+      border-color: rgba(213, 158, 60, 0.42);
+      color: #6b470c;
+    }
+    .pill.streak {
+      background: rgba(46, 124, 93, 0.14);
+      border-color: rgba(46, 124, 93, 0.3);
+      color: #174936;
+    }
+    .pill.streak.broken {
+      background: rgba(196, 86, 56, 0.15);
+      border-color: rgba(196, 86, 56, 0.35);
+      color: #842e18;
+    }
+    .pill.condition {
+      background: rgba(46, 124, 93, 0.12);
+      color: #1b503c;
+    }
+    .pill.condition.windy {
+      background: rgba(212, 140, 40, 0.22);
+      border-color: rgba(212, 140, 40, 0.5);
+      color: #6f4206;
+    }
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    /* Top-Center: Route line connecting both stations + Comfort bar */
+    .route-card {
+      padding: 11px 16px 12px;
+    }
+    .station-endpoints {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--cedar);
+    }
+    .station-endpoints span.active-dest {
+      color: var(--terracotta);
+    }
+    .route-track {
+      position: relative;
+      height: 8px;
+      margin: 9px 0 8px;
+      border-radius: 999px;
+      background: rgba(31, 47, 42, 0.14);
+      overflow: visible;
+    }
+    .route-comfort-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--good);
+      transform-origin: left center;
+      transition: transform 0.2s linear, background-color 0.25s ease;
+    }
+    .route-tram-marker {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--parchment-solid);
+      border: 3px solid var(--pine);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+    }
+    .comfort-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .comfort-meta strong {
+      color: var(--cedar);
+    }
+
+    /* Top-Right: Action buttons */
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      justify-self: end;
+    }
+    .btn-top {
+      appearance: none;
+      border: 1px solid rgba(213, 158, 60, 0.5);
+      background: var(--parchment);
+      color: var(--cedar);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .btn-top:hover {
+      transform: translateY(-1px);
+    }
+    .btn-top:active {
+      transform: translateY(1px) scale(0.98);
+    }
+    .btn-top.primary {
+      background: var(--pine);
+      color: #faf4e8;
+      border-color: var(--brass);
+    }
+
+    /* Floating Arrival Bonus Pop */
+    #bonus-pop {
+      position: fixed;
+      top: 108px;
+      left: 50%;
+      transform: translate(-50%, 10px) scale(0.94);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: var(--pine);
+      color: #ffe8a8;
+      border: 1.5px solid var(--brass);
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.35s ease;
+      z-index: 30;
+      white-space: nowrap;
+    }
+    #bonus-pop.show {
+      opacity: 1;
+      transform: translate(-50%, 0) scale(1);
+    }
+
+    /* Subtitle banner above bottom controls */
+    #subtitle-box {
+      position: fixed;
+      left: 50%;
+      bottom: 118px;
+      transform: translate(-50%, 10px);
+      max-width: min(92vw, 560px);
+      padding: 10px 20px;
+      border-radius: 12px;
+      background: var(--cedar-soft);
+      border: 1px solid rgba(240, 208, 138, 0.45);
+      color: #faf4e8;
+      font-size: 15px;
+      font-weight: 500;
+      text-align: center;
+      letter-spacing: 0.01em;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      z-index: 30;
+    }
+    #subtitle-box.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    #subtitle-box.warn {
+      border-color: #ef9c73;
+      background: rgba(94, 34, 24, 0.92);
+    }
+
+    /* Bottom Control Deck */
+    .hud-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      width: min(94vw, 760px);
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      pointer-events: auto;
+    }
+
+    .drive-btn {
+      appearance: none;
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      padding: 12px 20px;
+      min-width: 116px;
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .drive-btn small {
+      font-size: 12.5px;
+      font-weight: 500;
+      opacity: 0.85;
+    }
+    .drive-btn.brake {
+      background: var(--terracotta);
+      color: #fff8f0;
+      border-color: var(--terracotta-dark);
+    }
+    .drive-btn.power {
+      background: var(--pine);
+      color: #faf4e8;
+      border-color: var(--brass);
+    }
+    .drive-btn.active {
+      transform: scale(0.95) translateY(2px);
+      opacity: 0.92;
+    }
+
+    .speed-deck {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+    .speed-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .speed-readout {
+      font-family: var(--font-serif);
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--cedar);
+      line-height: 1;
+    }
+    .speed-readout span {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-left: 3px;
+    }
+    .trim-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .trim-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: rgba(31, 47, 42, 0.08);
+      color: var(--cedar);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 7px;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .trim-btn.active {
+      background: var(--pine);
+      color: #faf4e8;
+    }
+    .speed-bar-bg {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(31, 47, 42, 0.14);
+      overflow: hidden;
+    }
+    .speed-bar-cruise {
+      position: absolute;
+      left: 36%;
+      width: 30%;
+      top: 0;
+      bottom: 0;
+      background: rgba(45, 138, 98, 0.22);
+      border-left: 1px dashed rgba(31, 84, 64, 0.45);
+      border-right: 1px dashed rgba(31, 84, 64, 0.45);
+    }
+    .speed-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pine-bright) 0%, var(--brass) 76%, var(--terracotta) 100%);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+    .balance-track {
+      position: relative;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(31, 47, 42, 0.12);
+    }
+    .balance-center {
+      position: absolute;
+      left: 50%;
+      top: -2px;
+      bottom: -2px;
+      width: 2px;
+      background: rgba(31, 47, 42, 0.35);
+      transform: translateX(-50%);
+    }
+    .balance-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--pine);
+      border: 2px solid var(--parchment-solid);
+      transform: translate(-50%, -50%);
+    }
+    .controls-hint {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Quick onboarding badge (fades out once player starts moving) */
+    #start-hint {
+      position: fixed;
+      top: 106px;
+      right: 18px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      background: var(--cedar-soft);
+      color: #faf4e8;
+      border: 1px solid rgba(213, 158, 60, 0.45);
+      font-size: 13px;
+      pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      z-index: 25;
+    }
+    #start-hint.hidden {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    /* =====================================================================
+       Scene 2: Oliver's Cloudworks Workshop UI
+       ===================================================================== */
+    #workshop-ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 35;
+      display: none;
+    }
+    #workshop-ui.visible {
+      display: block;
+    }
+
+    .workshop-header {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      padding: 12px 18px;
+      pointer-events: auto;
+    }
+    .workshop-header .tag {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--terracotta);
+    }
+    .workshop-header h2 {
+      margin: 2px 0 3px;
+      font-family: var(--font-serif);
+      font-size: 24px;
+      color: var(--cedar);
+    }
+    .workshop-header p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .workshop-coins {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      padding: 10px 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    .workshop-coins strong {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      color: #6b470c;
+    }
+
+    /* Upgrade Pop-up Card */
+    .workshop-popup {
+      position: absolute;
+      right: 18px;
+      bottom: 20px;
+      width: min(92vw, 370px);
+      padding: 16px;
+      pointer-events: auto;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+    .workshop-popup.hidden {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+    .workshop-popup h3 {
+      margin: 0 0 4px;
+      font-family: var(--font-serif);
+      font-size: 19px;
+      color: var(--cedar);
+    }
+    .workshop-popup .sub {
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .part-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .part-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(31, 47, 42, 0.055);
+      border: 1.5px solid rgba(31, 47, 42, 0.1);
+      cursor: pointer;
+      text-align: left;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+    .part-item:hover {
+      transform: translateY(-1px);
+    }
+    .part-item.selected {
+      background: rgba(46, 124, 93, 0.13);
+      border-color: var(--pine-bright);
+    }
+    .part-item.owned {
+      background: rgba(213, 158, 60, 0.14);
+      border-color: rgba(213, 158, 60, 0.55);
+    }
+    .part-info {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      min-width: 0;
+    }
+    .part-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: var(--parchment-solid);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .part-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--cedar);
+      line-height: 1.2;
+    }
+    .part-desc {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin-top: 2px;
+      line-height: 1.25;
+    }
+    .part-price {
+      font-size: 13px;
+      font-weight: 700;
+      color: #6b470c;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .part-item.owned .part-price {
+      color: var(--pine);
+    }
+
+    .workshop-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .workshop-actions button {
+      flex: 1;
+      appearance: none;
+      border-radius: 11px;
+      padding: 11px 12px;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .btn-refit {
+      background: var(--pine);
+      color: #faf4e8;
+      border-color: var(--brass) !important;
+    }
+    .btn-refit:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .btn-leave {
+      background: rgba(31, 47, 42, 0.1);
+      color: var(--cedar);
+      border-color: var(--line) !important;
+      flex: 0.72 !important;
+    }
+
+    /* Workshop Refit Progress Panel */
+    #workshop-progress {
+      position: absolute;
+      left: 50%;
+      bottom: 28px;
+      transform: translateX(-50%);
+      width: min(92vw, 480px);
+      padding: 15px 18px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #workshop-progress.visible {
+      opacity: 1;
+    }
+    .ws-stage-title {
+      font-family: var(--font-serif);
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--cedar);
+      margin-bottom: 8px;
+    }
+    .ws-bar-bg {
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(31, 47, 42, 0.14);
+      overflow: hidden;
+    }
+    .ws-bar-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pine-bright) 0%, var(--brass) 100%);
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+    .ws-caption {
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Responsive adjustments for mobile */
+    @media (max-width: 720px) {
+      .hud-top {
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        gap: 8px;
+        padding: 10px 10px 0;
+      }
+      .dest-card {
+        padding: 9px 11px;
+        max-width: none;
+      }
+      .dest-name {
+        font-size: 17px;
+      }
+      .route-card {
+        grid-column: 1 / -1;
+        order: 3;
+        padding: 8px 12px 9px;
+      }
+      .top-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .btn-top {
+        padding: 7px 10px;
+        font-size: 13px;
+        justify-content: center;
+      }
+      #start-hint {
+        display: none;
+      }
+      #subtitle-box {
+        bottom: 116px;
+        font-size: 14px;
+        padding: 8px 14px;
+      }
+      .hud-bottom {
+        bottom: 10px;
+        width: calc(100vw - 16px);
+        gap: 8px;
+        padding: 8px 10px;
+      }
+      .drive-btn {
+        min-width: 78px;
+        padding: 12px 10px;
+        font-size: 14px;
+      }
+      .speed-readout {
+        font-size: 20px;
+      }
+      .controls-hint {
+        display: none;
+      }
+      .workshop-header {
+        top: 10px;
+        left: 10px;
+        padding: 9px 12px;
+      }
+      .workshop-header h2 {
+        font-size: 19px;
+      }
+      .workshop-header p {
+        font-size: 12.5px;
+      }
+      .workshop-coins {
+        top: 10px;
+        right: 10px;
+        padding: 7px 11px;
+      }
+      .workshop-popup {
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        bottom: 10px;
+        width: calc(100vw - 20px);
+        max-height: 54vh;
+        overflow-y: auto;
+        padding: 12px;
+      }
+      .workshop-popup.hidden {
+        transform: translate(-50%, 14px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Saltlight Line 3D Coastal Tram Game"></canvas>
+  <div id="curtain"></div>
+
+  <!-- Loading overlay -->
+  <div id="loading-overlay">
+    <h1>Saltlight Line</h1>
+    <p id="loading-status">Warming up the coastal boiler…</p>
+  </div>
+
+  <!-- Scene 1: Driving HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel dest-card">
+        <div class="dest-row">
+          <span class="dest-label">Next</span>
+          <span class="dest-name" id="hud-dest">Mango Tide</span>
+        </div>
+        <div class="stats-row">
+          <span class="pill coins" id="hud-coins">● 120 coins</span>
+          <span class="pill streak" id="hud-streak">Streak x1</span>
+          <span class="pill" id="hud-passengers">12/16 aboard</span>
+          <span class="pill condition" id="hud-condition"><span class="pill-dot"></span>Steady</span>
+        </div>
+      </div>
+
+      <div class="panel route-card">
+        <div class="station-endpoints">
+          <span id="station-label-a">Saltlight Terminus</span>
+          <span id="station-label-b" class="active-dest">Mango Tide</span>
+        </div>
+        <div class="route-track" aria-label="Route progress and leg comfort">
+          <div class="route-comfort-fill" id="comfort-bar"></div>
+          <div class="route-tram-marker" id="route-marker"></div>
+        </div>
+        <div class="comfort-meta">
+          <span>Leg Comfort</span>
+          <strong id="comfort-text">100% · Smooth ride</strong>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button class="btn-top primary" id="btn-workshop" type="button" title="Visit Oliver's Cloudworks">Workshop</button>
+        <button class="btn-top" id="btn-view" type="button" title="Switch camera view (V)">View: Chase</button>
+        <button class="btn-top" id="btn-sound" type="button" title="Toggle sound">Sound On</button>
+      </div>
+    </div>
+
+    <div id="start-hint">Hold <strong>W</strong> to accelerate · <strong>S</strong> to brake · <strong>A / D</strong> to balance</div>
+    <div id="bonus-pop">+75 at arrival</div>
+    <div id="subtitle-box" role="status" aria-live="polite"></div>
+
+    <div class="panel hud-bottom">
+      <button class="drive-btn brake" id="btn-brake" type="button" aria-label="Brake">
+        <span>Brake</span>
+        <small>Hold S</small>
+      </button>
+
+      <div class="speed-deck">
+        <div class="speed-top">
+          <div class="speed-readout"><span id="speed-value" style="font-family:var(--font-serif);font-size:24px;color:var(--cedar);margin:0;">0</span><span>km/h</span></div>
+          <div class="trim-group">
+            <button class="trim-btn" id="btn-trim-left" type="button" aria-label="Lean left">◀ A</button>
+            <button class="trim-btn" id="btn-trim-right" type="button" aria-label="Lean right">D ▶</button>
+          </div>
+        </div>
+        <div class="speed-bar-bg">
+          <div class="speed-bar-cruise" title="Sweet spot cruise speed"></div>
+          <div class="speed-bar-fill" id="speed-bar"></div>
+        </div>
+        <div class="balance-track" title="Tram lateral balance">
+          <div class="balance-center"></div>
+          <div class="balance-dot" id="balance-dot"></div>
+        </div>
+        <div class="controls-hint" id="slope-hint">Flat track · Ease off on curves &amp; crosswinds</div>
+      </div>
+
+      <button class="drive-btn power" id="btn-power" type="button" aria-label="Accelerate">
+        <span>Power</span>
+        <small>Hold W</small>
+      </button>
+    </div>
+  </div>
+
+  <!-- Scene 2: Workshop HUD -->
+  <div id="workshop-ui">
+    <div class="panel workshop-header">
+      <div class="tag">Oliver's Home Island</div>
+      <h2>Oliver's Cloudworks</h2>
+      <p>Swap parts and watch the tram refit above the clouds.</p>
+    </div>
+
+    <div class="panel workshop-coins">
+      <span style="font-size:13px;color:var(--muted);font-weight:600;">Tips</span>
+      <strong id="ws-coins">120</strong>
+    </div>
+
+    <div class="panel workshop-popup" id="workshop-popup">
+      <h3>Tram Refit Bench</h3>
+      <p class="sub">Select upgrades to install on your retro coastal tram.</p>
+      <div class="part-list" id="part-list"></div>
+      <div class="workshop-actions">
+        <button class="btn-leave" id="btn-ws-leave" type="button">Back</button>
+        <button class="btn-refit" id="btn-ws-refit" type="button">Apply &amp; Watch Refit</button>
+      </div>
+    </div>
+
+    <div class="panel" id="workshop-progress">
+      <div class="ws-stage-title" id="ws-stage-title">Hearth leaves — Lifting the old part</div>
+      <div class="ws-bar-bg">
+        <div class="ws-bar-fill" id="ws-bar-fill"></div>
+      </div>
+      <div class="ws-caption">
+        <span>Sit back and watch the workshop.</span>
+        <strong id="ws-pct">0%</strong>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =====================================================================
+       Load Three.js r147 from jsDelivr with automatic fallback to unpkg.
+       Works both from file:// double-click and http:// local server.
+       ===================================================================== */
+    (function loadThree() {
+      const statusEl = document.getElementById('loading-status');
+      const urls = [
+        'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',
+        'https://unpkg.com/three@0.147.0/build/three.min.js'
+      ];
+      let idx = 0;
+
+      function tryNext() {
+        if (window.THREE) {
+          bootGame();
+          return;
+        }
+        if (idx >= urls.length) {
+          statusEl.textContent = 'Could not load Three.js. Please check your internet connection and refresh.';
+          return;
+        }
+        const script = document.createElement('script');
+        script.src = urls[idx++];
+        script.async = true;
+        script.onload = () => {
+          if (window.THREE) {
+            bootGame();
+          } else {
+            tryNext();
+          }
+        };
+        script.onerror = tryNext;
+        document.head.appendChild(script);
+      }
+
+      tryNext();
+    })();
+
+    function bootGame() {
+      'use strict';
+
+      // =====================================================================
+      // 1. Constants & Shared Helpers
+      // =====================================================================
+      const UP = new THREE.Vector3(0, 1, 0);
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const damp = (cur, target, lambda, dt) => lerp(cur, target, 1 - Math.exp(-lambda * dt));
+      const wrapUnit = (u) => ((u % 1) + 1) % 1;
+
+      function seededRandom(seed) {
+        let s = seed % 2147483647;
+        if (s <= 0) s += 2147483646;
+        return () => {
+          s = (s * 16807) % 2147483647;
+          return (s - 1) / 2147483646;
+        };
+      }
+
+      function makeRadialGlowTexture(inner, mid, outer) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+        g.addColorStop(0, inner);
+        g.addColorStop(0.35, mid);
+        g.addColorStop(1, outer);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 128);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function makeSignTexture(title, subtitle, bg, accent) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bg || '#faf2e1';
+        ctx.fillRect(0, 0, 512, 128);
+        ctx.strokeStyle = accent || '#1f5440';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, 492, 108);
+        ctx.fillStyle = '#1f2f2a';
+        ctx.font = 'bold 42px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(title, 256, subtitle ? 52 : 64);
+        if (subtitle) {
+          ctx.fillStyle = '#c45638';
+          ctx.font = '600 22px system-ui, sans-serif';
+          ctx.fillText(subtitle, 256, 92);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      const warmGlowTex = makeRadialGlowTexture(
+        'rgba(255, 232, 168, 0.95)',
+        'rgba(255, 198, 104, 0.38)',
+        'rgba(255, 180, 90, 0)'
+      );
+      const moonGlowTex = makeRadialGlowTexture(
+        'rgba(255, 246, 214, 0.9)',
+        'rgba(205, 210, 255, 0.28)',
+        'rgba(140, 160, 240, 0)'
+      );
+
+      // Shared materials
+      const matCache = {};
+      function stdMat(key, opts) {
+        if (!matCache[key]) {
+          matCache[key] = new THREE.MeshStandardMaterial(opts);
+        }
+        return matCache[key];
+      }
+
+      const MATS = {
+        rock: new THREE.MeshStandardMaterial({ color: 0x5c5055, roughness: 0.94, flatShading: true }),
+        rockDark: new THREE.MeshStandardMaterial({ color: 0x423a44, roughness: 0.96, flatShading: true }),
+        grass: new THREE.MeshStandardMaterial({ color: 0x326a42, roughness: 0.9, flatShading: true }),
+        grassWarm: new THREE.MeshStandardMaterial({ color: 0x45814b, roughness: 0.88, flatShading: true }),
+        stuccoCream: new THREE.MeshStandardMaterial({ color: 0xe6d6bc, roughness: 0.88 }),
+        stuccoPeach: new THREE.MeshStandardMaterial({ color: 0xdeb696, roughness: 0.88 }),
+        stuccoMint: new THREE.MeshStandardMaterial({ color: 0xb5cfbe, roughness: 0.88 }),
+        roofRed: new THREE.MeshStandardMaterial({ color: 0xb3422a, roughness: 0.8, flatShading: true }),
+        roofTerra: new THREE.MeshStandardMaterial({ color: 0xc55832, roughness: 0.8, flatShading: true }),
+        wood: new THREE.MeshStandardMaterial({ color: 0x623a1e, roughness: 0.86 }),
+        woodLight: new THREE.MeshStandardMaterial({ color: 0x875632, roughness: 0.82 }),
+        woodDark: new THREE.MeshStandardMaterial({ color: 0x3b2313, roughness: 0.9 }),
+        stone: new THREE.MeshStandardMaterial({ color: 0xb5a898, roughness: 0.92, flatShading: true }),
+        steel: new THREE.MeshStandardMaterial({ color: 0x76838f, metalness: 0.68, roughness: 0.36 }),
+        iron: new THREE.MeshStandardMaterial({ color: 0x262c2e, metalness: 0.55, roughness: 0.45 }),
+        brass: new THREE.MeshStandardMaterial({ color: 0xcf9330, metalness: 0.72, roughness: 0.28 }),
+        tramGreen: new THREE.MeshStandardMaterial({ color: 0x13442f, roughness: 0.52, metalness: 0.1 }),
+        tramCream: new THREE.MeshStandardMaterial({ color: 0xe8ddc6, roughness: 0.6 }),
+        windowGlow: new THREE.MeshStandardMaterial({
+          color: 0xffd97a,
+          emissive: 0xffa833,
+          emissiveIntensity: 1.65,
+          roughness: 0.22
+        }),
+        lanternGlow: new THREE.MeshStandardMaterial({
+          color: 0xffebad,
+          emissive: 0xff9f2e,
+          emissiveIntensity: 2.0,
+          roughness: 0.2
+        }),
+        pine: new THREE.MeshStandardMaterial({ color: 0x1f5236, roughness: 0.86, flatShading: true }),
+        pineLight: new THREE.MeshStandardMaterial({ color: 0x307043, roughness: 0.84, flatShading: true }),
+        vine: new THREE.MeshStandardMaterial({ color: 0x398846, roughness: 0.74, flatShading: true }),
+        flowerPink: new THREE.MeshStandardMaterial({ color: 0xe66f8c, roughness: 0.65, flatShading: true }),
+        flowerYellow: new THREE.MeshStandardMaterial({ color: 0xf0be35, roughness: 0.65, flatShading: true }),
+        glass: new THREE.MeshStandardMaterial({
+          color: 0x9ec8e8,
+          transparent: true,
+          opacity: 0.38,
+          roughness: 0.1,
+          metalness: 0.25
+        })
+      };
+
+      // =====================================================================
+      // 2. Procedural Web Audio Engine (no external audio files)
+      // =====================================================================
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.master = null;
+          this.motorOsc = null;
+          this.motorGain = null;
+          this.windGain = null;
+          this.clackAccum = 0;
+        }
+
+        unlock() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return;
+          }
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = this.enabled ? 0.28 : 0;
+          this.master.connect(this.ctx.destination);
+
+          // Soft electric tram hum
+          this.motorOsc = this.ctx.createOscillator();
+          this.motorOsc.type = 'triangle';
+          this.motorOsc.frequency.value = 65;
+          const mFilter = this.ctx.createBiquadFilter();
+          mFilter.type = 'lowpass';
+          mFilter.frequency.value = 260;
+          this.motorGain = this.ctx.createGain();
+          this.motorGain.gain.value = 0;
+          this.motorOsc.connect(mFilter);
+          mFilter.connect(this.motorGain);
+          this.motorGain.connect(this.master);
+          this.motorOsc.start();
+
+          // Soft crosswind noise bed
+          const len = this.ctx.sampleRate * 2;
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buf;
+          noise.loop = true;
+          const wFilter = this.ctx.createBiquadFilter();
+          wFilter.type = 'bandpass';
+          wFilter.frequency.value = 460;
+          wFilter.Q.value = 1.2;
+          this.windGain = this.ctx.createGain();
+          this.windGain.gain.value = 0;
+          noise.connect(wFilter);
+          wFilter.connect(this.windGain);
+          this.windGain.connect(this.master);
+          noise.start();
+        }
+
+        setEnabled(flag) {
+          this.enabled = flag;
+          if (this.master && this.ctx) {
+            this.master.gain.setTargetAtTime(flag ? 0.28 : 0, this.ctx.currentTime, 0.08);
+          }
+        }
+
+        updateDriving(speedMs, crosswind, dt) {
+          if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+          const t = this.ctx.currentTime;
+          const norm = clamp(Math.abs(speedMs) / 20, 0, 1);
+          this.motorOsc.frequency.setTargetAtTime(60 + norm * 105, t, 0.08);
+          this.motorGain.gain.setTargetAtTime(norm * 0.14, t, 0.1);
+          this.windGain.gain.setTargetAtTime(crosswind * (0.04 + norm * 0.14), t, 0.12);
+
+          // Rhythmic rail clack-clack synced to distance traveled
+          if (Math.abs(speedMs) > 0.6) {
+            this.clackAccum += Math.abs(speedMs) * dt;
+            if (this.clackAccum >= 8.2) {
+              this.clackAccum = 0;
+              this.playClack(0.25 + norm * 0.55);
+              setTimeout(() => this.playClack(0.18 + norm * 0.42), 110);
+            }
+          }
+        }
+
+        playClack(vol) {
+          if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
+          const t = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(115, t);
+          osc.frequency.exponentialRampToValueAtTime(48, t + 0.045);
+          gain.gain.setValueAtTime(0.08 * vol, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 340;
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.master);
+          osc.start(t);
+          osc.stop(t + 0.06);
+        }
+
+        playChime(notes = [523.25, 659.25, 783.99], gap = 0.12, vol = 0.22) {
+          if (!this.ctx || !this.enabled) return;
+          this.unlock();
+          const base = this.ctx.currentTime;
+          notes.forEach((freq, i) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            const t = base + i * gap;
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(vol, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+            osc.connect(g);
+            g.connect(this.master);
+            osc.start(t);
+            osc.stop(t + 0.7);
+          });
+        }
+
+        playBell() {
+          this.playChime([880, 1174.66], 0.09, 0.18);
+        }
+
+        playBump() {
+          this.playChime([196, 155], 0.08, 0.14);
+        }
+
+        playRefit() {
+          this.playChime([392, 523.25, 659.25, 783.99], 0.1, 0.2);
+        }
+      }
+
+      // =====================================================================
+      // 3. Renderer, Scene, Camera & Lighting
+      // =====================================================================
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 0.82;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x3a3b68, 0.00165);
+
+      const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.4, 1500);
+      const workshopCamera = new THREE.PerspectiveCamera(26, window.innerWidth / window.innerHeight, 1, 600);
+
+      // Separate world roots so Scene 1 and Scene 2 share the sky/ocean/clouds seamlessly
+      const mainWorldRoot = new THREE.Group();
+      const workshopRoot = new THREE.Group();
+      workshopRoot.visible = false;
+      scene.add(mainWorldRoot);
+      scene.add(workshopRoot);
+
+      // Warm twilight lighting (balanced for sRGBEncoding + ACESFilmic)
+      const hemiLight = new THREE.HemisphereLight(0x7c8fd4, 0x52392e, 0.42);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xffa96b, 0.92);
+      sunLight.position.set(-140, 92, -160);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 20;
+      sunLight.shadow.camera.far = 520;
+      const d = 185;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const moonFill = new THREE.DirectionalLight(0x7592e6, 0.24);
+      moonFill.position.set(160, 110, 120);
+      scene.add(moonFill);
+
+      // =====================================================================
+      // 4. Shared Environment: Dusk Sky, Stars, Moon, Ocean, Cloud Sea
+      // =====================================================================
+      let oceanUniforms;
+      let cloudMesh;
+      let cloudData = [];
+      let starPoints;
+
+      function buildEnvironment() {
+        // Sky dome: blue-purple dusk-to-night gradient with warm peach horizon
+        const skyGeo = new THREE.SphereGeometry(950, 32, 24);
+        const skyMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide,
+          depthWrite: false,
+          uniforms: {
+            topColor: { value: new THREE.Color(0x14193a) },
+            midColor: { value: new THREE.Color(0x3a3770) },
+            horizonColor: { value: new THREE.Color(0xc97468) },
+            warmGlowColor: { value: new THREE.Color(0xf4b178) },
+            sunDir: { value: new THREE.Vector3(-0.62, 0.14, -0.77).normalize() }
+          },
+          vertexShader: `
+            varying vec3 vWorldPos;
+            void main() {
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 topColor;
+            uniform vec3 midColor;
+            uniform vec3 horizonColor;
+            uniform vec3 warmGlowColor;
+            uniform vec3 sunDir;
+            varying vec3 vWorldPos;
+            void main() {
+              vec3 dir = normalize(vWorldPos);
+              float h = clamp(dir.y, -0.15, 1.0);
+              vec3 col = mix(horizonColor, midColor, smoothstep(-0.02, 0.28, h));
+              col = mix(col, topColor, smoothstep(0.24, 0.78, h));
+              float sunAmt = max(dot(dir, sunDir), 0.0);
+              col += warmGlowColor * pow(sunAmt, 6.0) * 0.42;
+              col += vec3(1.0, 0.9, 0.74) * pow(sunAmt, 90.0) * 0.55;
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+        scene.add(new THREE.Mesh(skyGeo, skyMat));
+
+        // Twinkling starfield
+        const starCount = 720;
+        const starPos = new Float32Array(starCount * 3);
+        const rng = seededRandom(42);
+        for (let i = 0; i < starCount; i++) {
+          const theta = rng() * Math.PI * 2;
+          const phi = Math.acos(0.16 + rng() * 0.84);
+          const r = 680 + rng() * 140;
+          starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          starPos[i * 3 + 1] = r * Math.cos(phi);
+          starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+        }
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+        const starMat = new THREE.PointsMaterial({
+          color: 0xfff5db,
+          size: 2.3,
+          transparent: true,
+          opacity: 0.88,
+          depthWrite: false
+        });
+        starPoints = new THREE.Points(starGeo, starMat);
+        scene.add(starPoints);
+
+        // Soft dusk moon with halo
+        const moonMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(22, 20, 20),
+          new THREE.MeshBasicMaterial({ color: 0xfff3d1 })
+        );
+        moonMesh.position.set(310, 175, -360);
+        scene.add(moonMesh);
+        const moonHalo = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: moonGlowTex, transparent: true, opacity: 0.65, depthWrite: false })
+        );
+        moonHalo.position.copy(moonMesh.position);
+        moonHalo.scale.set(130, 130, 1);
+        scene.add(moonHalo);
+
+        // Azure ocean surface below the islands
+        oceanUniforms = {
+          uTime: { value: 0 },
+          uDeepColor: { value: new THREE.Color(0x0f5f8c) },
+          uShallowColor: { value: new THREE.Color(0x1f8fb5) },
+          uSunColor: { value: new THREE.Color(0xffbe86) }
+        };
+        const oceanGeo = new THREE.PlaneGeometry(1700, 1700, 72, 72);
+        oceanGeo.rotateX(-Math.PI / 2);
+        const oceanMat = new THREE.ShaderMaterial({
+          uniforms: oceanUniforms,
+          vertexShader: `
+            uniform float uTime;
+            varying vec3 vWorldPos;
+            varying float vWave;
+            void main() {
+              vec3 p = position;
+              float w = sin(p.x * 0.032 + uTime * 0.9) * 0.85
+                      + cos(p.z * 0.028 + uTime * 0.72) * 0.75
+                      + sin((p.x + p.z) * 0.05 - uTime * 1.1) * 0.35;
+              p.y += w;
+              vWave = w;
+              vec4 wp = modelMatrix * vec4(p, 1.0);
+              vWorldPos = wp.xyz;
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 uDeepColor;
+            uniform vec3 uShallowColor;
+            uniform vec3 uSunColor;
+            varying vec3 vWorldPos;
+            varying float vWave;
+            void main() {
+              vec3 base = mix(uDeepColor, uShallowColor, clamp(vWave * 0.25 + 0.5, 0.0, 1.0));
+              vec3 viewDir = normalize(cameraPosition - vWorldPos);
+              vec3 sunDir = normalize(vec3(-0.62, 0.22, -0.77));
+              vec3 refl = reflect(-sunDir, normalize(vec3(vWave * 0.08, 1.0, vWave * 0.06)));
+              float spec = pow(max(dot(viewDir, refl), 0.0), 22.0);
+              float distFade = smoothstep(260.0, 820.0, length(vWorldPos.xz));
+              vec3 col = base + uSunColor * spec * 0.55;
+              col = mix(col, vec3(0.28, 0.26, 0.45), distFade * 0.75);
+              gl_FragColor = vec4(col, 1.0);
+            }
+          `
+        });
+        const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+        ocean.position.y = -34;
+        scene.add(ocean);
+
+        // Sea of soft low-poly drifting clouds (InstancedMesh for smooth 60fps)
+        const cloudRng = seededRandom(108);
+        const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+        const puffMat = new THREE.MeshStandardMaterial({
+          color: 0xdcc4ce,
+          emissive: 0x3b2a47,
+          emissiveIntensity: 0.22,
+          roughness: 0.96,
+          flatShading: true
+        });
+        const totalClouds = 140;
+        const puffsPerCloud = 3;
+        cloudMesh = new THREE.InstancedMesh(puffGeo, puffMat, totalClouds * puffsPerCloud);
+        const dummy = new THREE.Object3D();
+
+        for (let i = 0; i < totalClouds; i++) {
+          const angle = cloudRng() * Math.PI * 2;
+          const radius = 55 + cloudRng() * 540;
+          const base = {
+            x: Math.cos(angle) * radius,
+            y: -18 + cloudRng() * 14,
+            z: Math.sin(angle) * radius,
+            speed: 0.8 + cloudRng() * 1.4,
+            scale: 8 + cloudRng() * 14,
+            puffs: []
+          };
+          for (let j = 0; j < puffsPerCloud; j++) {
+            const ox = (j - 1) * base.scale * 0.88 + (cloudRng() - 0.5) * 4;
+            const oy = (j === 1 ? 2.4 : 0) + (cloudRng() - 0.5) * 1.8;
+            const oz = (cloudRng() - 0.5) * 6;
+            const sx = base.scale * (0.85 + cloudRng() * 0.5);
+            const sy = base.scale * (0.36 + cloudRng() * 0.16);
+            const sz = base.scale * (0.68 + cloudRng() * 0.35);
+            base.puffs.push({ ox, oy, oz, sx, sy, sz });
+            dummy.position.set(base.x + ox, base.y + oy, base.z + oz);
+            dummy.scale.set(sx, sy, sz);
+            dummy.rotation.set(0, cloudRng() * Math.PI, 0);
+            dummy.updateMatrix();
+            cloudMesh.setMatrixAt(i * puffsPerCloud + j, dummy.matrix);
+          }
+          cloudData.push(base);
+        }
+        cloudMesh.instanceMatrix.needsUpdate = true;
+        scene.add(cloudMesh);
+      }
+
+      // =====================================================================
+      // 5. Continuous 3D Railway Track (CatmullRomCurve3 + World-Up Frames)
+      // =====================================================================
+      class TrackSystem {
+        constructor() {
+          // Closed loop: Saltlight Terminus -> curve -> downhill -> long sea bridge
+          // -> uphill viaduct -> Mango Tide -> high sky-curves -> downhill -> return bridge
+          const points = [
+            new THREE.Vector3(-24, 14, 150),
+            new THREE.Vector3(0, 14, 150),     // Saltlight Terminus center
+            new THREE.Vector3(24, 14, 150),
+            new THREE.Vector3(76, 13.5, 148),  // Elevated curve around lighthouse
+            new THREE.Vector3(122, 9.5, 120),
+            new THREE.Vector3(150, 4.6, 72),   // Downhill slope
+            new THREE.Vector3(156, 2.8, 18),   // Long sea bridge start
+            new THREE.Vector3(148, 2.8, -36),  // Long sea bridge mid
+            new THREE.Vector3(124, 2.8, -88),  // Long sea bridge end
+            new THREE.Vector3(88, 8.2, -128),  // Uphill viaduct
+            new THREE.Vector3(44, 15.8, -148),
+            new THREE.Vector3(22, 16.5, -150),
+            new THREE.Vector3(0, 16.5, -150),  // Mango Tide center
+            new THREE.Vector3(-22, 16.5, -150),
+            new THREE.Vector3(-76, 19.6, -146), // High sky-curve climb
+            new THREE.Vector3(-126, 22.8, -110),
+            new THREE.Vector3(-158, 21.4, -52),
+            new THREE.Vector3(-156, 13.2, 12),  // Long downhill slope
+            new THREE.Vector3(-138, 8.4, 70),
+            new THREE.Vector3(-102, 10.6, 120), // Return bridge climb
+            new THREE.Vector3(-62, 13.4, 145)
+          ];
+
+          this.curve = new THREE.CatmullRomCurve3(points, true, 'catmullrom', 0.45);
+          this.length = this.curve.getLength();
+          this.samples = 480;
+          this.frames = [];
+          this.curvatures = new Float32Array(this.samples);
+          this.windZones = new Float32Array(this.samples);
+
+          this._precomputeFrames();
+          this.stations = [
+            {
+              id: 'saltlight',
+              name: 'Saltlight Terminus',
+              u: this._findClosestU(new THREE.Vector3(0, 14, 150))
+            },
+            {
+              id: 'mango',
+              name: 'Mango Tide',
+              u: this._findClosestU(new THREE.Vector3(0, 16.5, -150))
+            }
+          ];
+
+          this.group = new THREE.Group();
+          this._buildTrackMeshes();
+          mainWorldRoot.add(this.group);
+        }
+
+        _precomputeFrames() {
+          for (let i = 0; i < this.samples; i++) {
+            const u = i / this.samples;
+            const pos = this.curve.getPointAt(u);
+            const tangent = this.curve.getTangentAt(u).normalize();
+            const right = new THREE.Vector3().crossVectors(tangent, UP).normalize();
+            const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
+            this.frames.push({ u, pos, tangent, right, up });
+          }
+
+          for (let i = 0; i < this.samples; i++) {
+            const prev = this.frames[(i - 2 + this.samples) % this.samples].tangent;
+            const next = this.frames[(i + 2) % this.samples].tangent;
+            const diff = prev.clone().sub(next).length();
+            this.curvatures[i] = clamp(diff / 0.12, 0, 1.8);
+
+            // Crosswind zones on exposed elevated curves & long sea bridge
+            const p = this.frames[i].pos;
+            let wind = 0;
+            if (p.x > 95 && p.z > -100 && p.z < 115) wind = 0.85; // Sea bridge & cliff bend
+            else if (p.x < -85 && p.z < -25 && p.z > -150) wind = 0.95; // High sky-curves
+            this.windZones[i] = wind;
+          }
+        }
+
+        _findClosestU(target) {
+          let bestI = 0;
+          let bestD = Infinity;
+          for (let i = 0; i < this.samples; i++) {
+            const d = this.frames[i].pos.distanceToSquared(target);
+            if (d < bestD) {
+              bestD = d;
+              bestI = i;
+            }
+          }
+          return bestI / this.samples;
+        }
+
+        getFrameAt(u) {
+          const w = wrapUnit(u);
+          const f = w * this.samples;
+          const i0 = Math.floor(f) % this.samples;
+          const i1 = (i0 + 1) % this.samples;
+          const t = f - Math.floor(f);
+          const a = this.frames[i0];
+          const b = this.frames[i1];
+
+          const pos = new THREE.Vector3().lerpVectors(a.pos, b.pos, t);
+          const tangent = new THREE.Vector3().lerpVectors(a.tangent, b.tangent, t).normalize();
+          const right = new THREE.Vector3().crossVectors(tangent, UP).normalize();
+          const up = new THREE.Vector3().crossVectors(right, tangent).normalize();
+          const curvature = lerp(this.curvatures[i0], this.curvatures[i1], t);
+          const wind = lerp(this.windZones[i0], this.windZones[i1], t);
+          return { u: w, pos, tangent, right, up, curvature, wind };
+        }
+
+        _buildRailGeometry(lateralOffset, radius = 0.11, yOffset = 0.08) {
+          const pts = [];
+          const segs = 260;
+          for (let i = 0; i <= segs; i++) {
+            const fr = this.getFrameAt(i / segs);
+            pts.push(fr.pos.clone().addScaledVector(fr.right, lateralOffset).addScaledVector(fr.up, yOffset));
+          }
+          const railCurve = new THREE.CatmullRomCurve3(pts, true);
+          return new THREE.TubeGeometry(railCurve, 360, radius, 6, true);
+        }
+
+        _buildTrackMeshes() {
+          // Twin steel rails
+          const leftRail = new THREE.Mesh(this._buildRailGeometry(-0.72), MATS.steel);
+          const rightRail = new THREE.Mesh(this._buildRailGeometry(0.72), MATS.steel);
+          leftRail.receiveShadow = true;
+          rightRail.receiveShadow = true;
+          this.group.add(leftRail, rightRail);
+
+          // Continuous timber deck under rails (makes viaduct & sea bridge solid & readable)
+          const deckLeft = new THREE.Mesh(this._buildRailGeometry(-1.25, 0.09, 0.85), MATS.wood);
+          const deckRight = new THREE.Mesh(this._buildRailGeometry(1.25, 0.09, 0.85), MATS.wood);
+          this.group.add(deckLeft, deckRight);
+
+          // Wooden sleepers (InstancedMesh)
+          const sleeperGeo = new THREE.BoxGeometry(2.35, 0.18, 0.36);
+          const sleeperCount = 460;
+          const sleepers = new THREE.InstancedMesh(sleeperGeo, MATS.woodDark, sleeperCount);
+          const deckPlankGeo = new THREE.BoxGeometry(2.75, 0.24, 2.25);
+          const deckPlanks = new THREE.InstancedMesh(deckPlankGeo, MATS.woodLight, 340);
+          const dummy = new THREE.Object3D();
+          const basis = new THREE.Matrix4();
+
+          for (let i = 0; i < sleeperCount; i++) {
+            const fr = this.getFrameAt(i / sleeperCount);
+            const zAxis = fr.tangent.clone().negate();
+            basis.makeBasis(fr.right, fr.up, zAxis);
+            dummy.position.copy(fr.pos).addScaledVector(fr.up, -0.04);
+            dummy.quaternion.setFromRotationMatrix(basis);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            sleepers.setMatrixAt(i, dummy.matrix);
+          }
+          sleepers.receiveShadow = true;
+          this.group.add(sleepers);
+
+          for (let i = 0; i < 340; i++) {
+            const fr = this.getFrameAt(i / 340);
+            const zAxis = fr.tangent.clone().negate();
+            basis.makeBasis(fr.right, fr.up, zAxis);
+            dummy.position.copy(fr.pos).addScaledVector(fr.up, -0.22);
+            dummy.quaternion.setFromRotationMatrix(basis);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            deckPlanks.setMatrixAt(i, dummy.matrix);
+          }
+          deckPlanks.receiveShadow = true;
+          this.group.add(deckPlanks);
+
+          // Side railing posts + glowing bridge lamps + tall stone piers over the sea
+          const postGeo = new THREE.BoxGeometry(0.14, 1.05, 0.14);
+          const lampGeo = new THREE.SphereGeometry(0.24, 10, 8);
+          const pierGeo = new THREE.CylinderGeometry(1.15, 1.85, 1, 8);
+
+          const postList = [];
+          const lampList = [];
+          const pierList = [];
+
+          for (let i = 0; i < 240; i++) {
+            const u = i / 240;
+            const fr = this.getFrameAt(u);
+            // Skip right-side railing posts near station platforms so doors open unobstructed
+            const nearStation0 = Math.abs(fr.pos.x) < 18 && fr.pos.z > 138;
+            const nearStation1 = Math.abs(fr.pos.x) < 18 && fr.pos.z < -138;
+
+            if (!nearStation0 && !nearStation1) {
+              postList.push({ fr, side: 1 });
+              postList.push({ fr, side: -1 });
+            } else {
+              postList.push({ fr, side: -1 });
+            }
+
+            if (i % 8 === 0 && !nearStation0 && !nearStation1) {
+              lampList.push({ fr, side: (i / 8) % 2 === 0 ? 1 : -1 });
+            }
+
+            if (i % 10 === 0 && !nearStation0 && !nearStation1) {
+              pierList.push(fr);
+            }
+          }
+
+          const posts = new THREE.InstancedMesh(postGeo, MATS.wood, postList.length);
+          postList.forEach((p, idx) => {
+            const zAxis = p.fr.tangent.clone().negate();
+            basis.makeBasis(p.fr.right, p.fr.up, zAxis);
+            dummy.position.copy(p.fr.pos)
+              .addScaledVector(p.fr.right, p.side * 1.25)
+              .addScaledVector(p.fr.up, 0.36);
+            dummy.quaternion.setFromRotationMatrix(basis);
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            posts.setMatrixAt(idx, dummy.matrix);
+          });
+          this.group.add(posts);
+
+          const lamps = new THREE.InstancedMesh(lampGeo, MATS.lanternGlow, lampList.length);
+          lampList.forEach((l, idx) => {
+            const lp = l.fr.pos.clone()
+              .addScaledVector(l.fr.right, l.side * 1.25)
+              .addScaledVector(l.fr.up, 1.05);
+            dummy.position.copy(lp);
+            dummy.quaternion.identity();
+            dummy.scale.set(1, 1, 1);
+            dummy.updateMatrix();
+            lamps.setMatrixAt(idx, dummy.matrix);
+            if (idx % 2 === 0) {
+              const halo = new THREE.Sprite(
+                new THREE.SpriteMaterial({ map: warmGlowTex, transparent: true, opacity: 0.55, depthWrite: false })
+              );
+              halo.position.copy(lp);
+              halo.scale.set(2.8, 2.8, 1);
+              this.group.add(halo);
+            }
+          });
+          this.group.add(lamps);
+
+          // Stone viaduct piers descending into the sea
+          const piers = new THREE.InstancedMesh(pierGeo, MATS.stone, pierList.length);
+          pierList.forEach((fr, idx) => {
+            const height = fr.pos.y - (-36);
+            dummy.position.set(fr.pos.x, -36 + height * 0.5 - 0.35, fr.pos.z);
+            dummy.quaternion.identity();
+            dummy.scale.set(1, height, 1);
+            dummy.updateMatrix();
+            piers.setMatrixAt(idx, dummy.matrix);
+          });
+          piers.receiveShadow = true;
+          this.group.add(piers);
+        }
+      }
+
+      // =====================================================================
+      // 6. Low-Poly Architectural & Prop Builders (Ghibli Mediterranean Style)
+      // =====================================================================
+      function createHouse(w = 6, h = 5, d = 5, wallMat = MATS.stuccoCream, roofMat = MATS.roofRed) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+        body.position.y = h * 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        // Pitched terracotta roof
+        const roofGeo = new THREE.ConeGeometry(Math.hypot(w, d) * 0.56, h * 0.62, 4);
+        roofGeo.rotateY(Math.PI / 4);
+        const roof = new THREE.Mesh(roofGeo, roofMat);
+        roof.position.y = h + h * 0.3;
+        roof.scale.set(w / d > 1 ? 1.05 : 1, 1, d / w > 1 ? 1.05 : 1);
+        roof.castShadow = true;
+        g.add(roof);
+
+        // Chimney
+        const chim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.5, 0.65), MATS.stone);
+        chim.position.set(w * 0.28, h + h * 0.35, -d * 0.18);
+        g.add(chim);
+
+        // Warm glowing yellow windows on front & sides
+        const winGeo = new THREE.BoxGeometry(0.95, 1.15, 0.12);
+        const winPositions = [
+          [-w * 0.25, h * 0.55, d * 0.5 + 0.03, 0],
+          [w * 0.25, h * 0.55, d * 0.5 + 0.03, 0],
+          [-w * 0.25, h * 0.55, -d * 0.5 - 0.03, 0],
+          [w * 0.25, h * 0.55, -d * 0.5 - 0.03, 0],
+          [w * 0.5 + 0.03, h * 0.55, 0, Math.PI / 2],
+          [-w * 0.5 - 0.03, h * 0.55, 0, Math.PI / 2]
+        ];
+        winPositions.forEach(([x, y, z, ry]) => {
+          const win = new THREE.Mesh(winGeo, MATS.windowGlow);
+          win.position.set(x, y, z);
+          win.rotation.y = ry;
+          g.add(win);
+        });
+
+        // Wooden door
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.0, 0.14), MATS.wood);
+        door.position.set(0, 1.0, d * 0.5 + 0.04);
+        g.add(door);
+
+        return g;
+      }
+
+      function createTree(type = 'pine', scale = 1) {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.22, 0.34, 2.6, 6),
+          MATS.wood
+        );
+        trunk.position.y = 1.3;
+        trunk.castShadow = true;
+        g.add(trunk);
+
+        if (type === 'cypress') {
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(0.95, 5.2, 7), MATS.pine);
+          crown.position.y = 4.4;
+          crown.castShadow = true;
+          g.add(crown);
+        } else if (type === 'mango') {
+          const foliage = new THREE.Mesh(new THREE.IcosahedronGeometry(1.85, 1), MATS.pineLight);
+          foliage.scale.set(1.1, 0.88, 1.1);
+          foliage.position.y = 3.2;
+          foliage.castShadow = true;
+          g.add(foliage);
+          // Tiny golden mango dots
+          for (let i = 0; i < 4; i++) {
+            const a = (i / 4) * Math.PI * 2 + 0.4;
+            const m = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), MATS.flowerYellow);
+            m.position.set(Math.cos(a) * 1.45, 2.85 + (i % 2) * 0.5, Math.sin(a) * 1.45);
+            g.add(m);
+          }
+        } else {
+          // Mediterranean umbrella pine
+          const c1 = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.35, 1.4, 7), MATS.pine);
+          c1.position.y = 3.1;
+          c1.castShadow = true;
+          const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.8, 1.1, 7), MATS.pineLight);
+          c2.position.y = 4.1;
+          c2.castShadow = true;
+          g.add(c1, c2);
+        }
+        g.scale.setScalar(scale);
+        return g;
+      }
+
+      function createStreetlight() {
+        const g = new THREE.Group();
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 3.8, 6), MATS.iron);
+        pole.position.y = 1.9;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.08), MATS.iron);
+        arm.position.set(0.32, 3.7, 0);
+        const globe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), MATS.lanternGlow);
+        globe.position.set(0.62, 3.45, 0);
+        const halo = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: warmGlowTex, transparent: true, opacity: 0.72, depthWrite: false })
+        );
+        halo.position.set(0.62, 3.45, 0);
+        halo.scale.set(3.2, 3.2, 1);
+        g.add(pole, arm, globe, halo);
+        return g;
+      }
+
+      function createLighthouse() {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.6, 3.0, 10), MATS.stone);
+        base.position.y = 1.5;
+        g.add(base);
+
+        const stripeColors = [MATS.stuccoCream, MATS.roofRed, MATS.stuccoCream, MATS.roofRed, MATS.stuccoCream];
+        for (let i = 0; i < stripeColors.length; i++) {
+          const rBot = 2.6 - i * 0.22;
+          const rTop = 2.6 - (i + 1) * 0.22;
+          const seg = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 2.5, 10), stripeColors[i]);
+          seg.position.y = 4.25 + i * 2.5;
+          seg.castShadow = true;
+          g.add(seg);
+        }
+
+        const gallery = new THREE.Mesh(new THREE.CylinderGeometry(2.05, 1.9, 0.5, 10), MATS.iron);
+        gallery.position.y = 15.65;
+        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 1.8, 10), MATS.lanternGlow);
+        lantern.position.y = 16.8;
+        const cap = new THREE.Mesh(new THREE.ConeGeometry(1.65, 1.5, 10), MATS.roofRed);
+        cap.position.y = 18.4;
+
+        // Rotating light beam pivot
+        const beamPivot = new THREE.Group();
+        beamPivot.position.y = 16.8;
+        const beamGeo = new THREE.ConeGeometry(3.8, 38, 16, 1, true);
+        beamGeo.rotateZ(Math.PI / 2);
+        beamGeo.translate(19, 0, 0);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: 0xffe49a,
+          transparent: true,
+          opacity: 0.065,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const beamA = new THREE.Mesh(beamGeo, beamMat);
+        const beamB = new THREE.Mesh(beamGeo, beamMat);
+        beamB.rotation.y = Math.PI;
+        beamPivot.add(beamA, beamB);
+
+        const beaconLight = new THREE.PointLight(0xffcf78, 1.8, 42);
+        beaconLight.position.y = 16.8;
+
+        g.add(gallery, lantern, cap, beamPivot, beaconLight);
+        g.userData.beamPivot = beamPivot;
+        return g;
+      }
+
+      function createFloatingRock(radiusX, radiusZ, depth) {
+        const g = new THREE.Group();
+        // Flat top lush grass cap
+        const topGeo = new THREE.CylinderGeometry(radiusX, radiusX * 0.94, 2.2, 11);
+        const top = new THREE.Mesh(topGeo, MATS.grass);
+        top.scale.set(1, 1, radiusZ / radiusX);
+        top.position.y = -1.1;
+        top.receiveShadow = true;
+        g.add(top);
+
+        // Inverted jagged rocky island underside
+        const bodyGeo = new THREE.ConeGeometry(radiusX * 0.95, depth, 10);
+        bodyGeo.rotateX(Math.PI);
+        const pos = bodyGeo.attributes.position;
+        const rng = seededRandom(Math.round(radiusX * 13 + depth * 7));
+        for (let i = 0; i < pos.count; i++) {
+          const y = pos.getY(i);
+          if (y < -1 && y > -depth + 1) {
+            pos.setX(i, pos.getX(i) * (0.86 + rng() * 0.28));
+            pos.setZ(i, pos.getZ(i) * (0.86 + rng() * 0.28));
+          }
+        }
+        bodyGeo.computeVertexNormals();
+        const rock = new THREE.Mesh(bodyGeo, MATS.rock);
+        rock.scale.set(1, 1, radiusZ / radiusX);
+        rock.position.y = -2.2 - depth * 0.5;
+        g.add(rock);
+
+        return g;
+      }
+
+      function createDockAndBoat() {
+        const g = new THREE.Group();
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(10, 0.55, 4.2), MATS.woodLight);
+        deck.position.set(5, 0, 0);
+        deck.receiveShadow = true;
+        g.add(deck);
+        for (let x = 1; x <= 9; x += 4) {
+          for (const z of [-1.7, 1.7]) {
+            const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.5, 6), MATS.woodDark);
+            pile.position.set(x, -1.6, z);
+            g.add(pile);
+          }
+        }
+        // Bobbing coastal boat
+        const boat = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.95, 1.9), MATS.wood);
+        hull.position.y = 0.2;
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.2), MATS.stuccoCream);
+        cabin.position.set(-0.6, 1.0, 0);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.6, 6), MATS.woodDark);
+        mast.position.set(0.7, 2.2, 0);
+        const sail = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.6, 3), MATS.stuccoCream);
+        sail.scale.set(0.15, 1, 1);
+        sail.position.set(0.7, 2.4, 0.65);
+        sail.rotation.x = 0.12;
+        boat.add(hull, cabin, mast, sail);
+        boat.position.set(8.5, -1.2, 3.8);
+        g.add(boat);
+        g.userData.boat = boat;
+        return g;
+      }
+
+      function createTownsperson(rng) {
+        const coatColors = [0xc95f42, 0x3f6e8f, 0xd8a33e, 0x5c8a5e, 0x8f5b7e, 0xebe0cb];
+        const hatColors = [0x3b2c22, 0xd9be8a, 0x2f4d43, 0x9c4534];
+        const g = new THREE.Group();
+        const coatMat = new THREE.MeshStandardMaterial({
+          color: coatColors[Math.floor(rng() * coatColors.length)],
+          roughness: 0.8
+        });
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 1.05, 7), coatMat);
+        body.position.y = 0.55;
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf4cfb0, roughness: 0.72 })
+        );
+        head.position.y = 1.28;
+        g.add(body, head);
+        if (rng() > 0.35) {
+          const hat = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.26, 0.34, 0.16, 7),
+            new THREE.MeshStandardMaterial({ color: hatColors[Math.floor(rng() * hatColors.length)], roughness: 0.8 })
+          );
+          hat.position.y = 1.48;
+          g.add(hat);
+        }
+        g.castShadow = true;
+        return g;
+      }
+
+      // =====================================================================
+      // 7. Build Hero Station Islands & Distant Orbiting Islands
+      // =====================================================================
+      const animatedProps = {
+        beaconPivots: [],
+        boats: [],
+        orbitTrains: [],
+        stationFolk: { saltlight: [], mango: [] }
+      };
+
+      function buildStationIsland(station, track, isSaltlight) {
+        const fr = track.getFrameAt(station.u);
+        const island = new THREE.Group();
+
+        // Align island frame directly to track station frame (guaranteed zero clipping!)
+        const basis = new THREE.Matrix4().makeBasis(fr.right, UP, fr.tangent.clone().negate());
+        island.position.set(fr.pos.x, fr.pos.y, fr.pos.z);
+        island.quaternion.setFromRotationMatrix(basis);
+
+        // Local coordinates:
+        //  Z = -forward (tram moves toward -Z), +X = right (platform side), +Y = up (0 is rail level)
+        const base = createFloatingRock(30, 24, 24);
+        base.position.set(6, -0.78, 0);
+        island.add(base);
+
+        // Secondary village terrace behind platform
+        const terrace = createFloatingRock(18, 16, 18);
+        terrace.position.set(22, 1.4, isSaltlight ? -4 : 4);
+        island.add(terrace);
+
+        // Platform deck positioned at +X = 3.55 (inner edge 1.45, crisp gap beside 1.20 half-width tram)
+        const platform = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.95, 28), MATS.stone);
+        platform.position.set(3.55, 0.05, 0);
+        platform.receiveShadow = true;
+        platform.castShadow = true;
+        island.add(platform);
+
+        // Yellow safety edge stripe
+        const stripe = new THREE.Mesh(
+          new THREE.BoxGeometry(0.18, 0.06, 27.6),
+          new THREE.MeshStandardMaterial({ color: 0xe6b647, roughness: 0.6 })
+        );
+        stripe.position.set(1.58, 0.54, 0);
+        island.add(stripe);
+
+        // Wooden station shelter canopy
+        const shelter = new THREE.Group();
+        for (const z of [-9, -3, 3, 9]) {
+          for (const x of [2.5, 5.1]) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.6, 0.24), MATS.woodDark);
+            p.position.set(x, 2.3, z);
+            shelter.add(p);
+          }
+        }
+        const canopy = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.34, 20.5), isSaltlight ? MATS.tramGreen : MATS.roofTerra);
+        canopy.position.set(3.8, 4.15, 0);
+        canopy.rotation.z = -0.1;
+        canopy.castShadow = true;
+        shelter.add(canopy);
+
+        // Station sign board
+        const signTex = makeSignTexture(
+          station.name,
+          isSaltlight ? 'Coastal Line · Terminus' : 'Island Market Stop',
+          '#faf2e1',
+          isSaltlight ? '#1f5440' : '#c45638'
+        );
+        // Station sign board (readable head-on from both arriving & departing track views)
+        const signFaceMat = new THREE.MeshBasicMaterial({ map: signTex });
+        const signBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(4.6, 1.15, 0.2),
+          [MATS.wood, MATS.wood, MATS.wood, MATS.wood, signFaceMat, signFaceMat]
+        );
+        signBoard.position.set(3.8, 5.0, 2.2);
+        shelter.add(signBoard);
+        island.add(shelter);
+
+        // Warm platform light
+        const stLight = new THREE.PointLight(0xffcb78, 1.35, 24);
+        stLight.position.set(3.6, 3.6, 0);
+        island.add(stLight);
+
+        // Mediterranean village cottages (safely away from track corridor X in [-3.5, 5.6])
+        const h1 = createHouse(6.2, 5.0, 5.2, MATS.stuccoCream, MATS.roofRed);
+        h1.position.set(13.5, -0.78, -6);
+        h1.rotation.y = -Math.PI * 0.48;
+        const h2 = createHouse(5.6, 6.2, 5.2, MATS.stuccoPeach, MATS.roofTerra);
+        h2.position.set(14.5, -0.78, 6.5);
+        h2.rotation.y = -Math.PI * 0.56;
+        const h3 = createHouse(6.8, 5.4, 5.6, isSaltlight ? MATS.stuccoMint : MATS.stuccoCream, MATS.roofRed);
+        h3.position.set(23, 1.4, isSaltlight ? -4.5 : 4.5);
+        h3.rotation.y = -Math.PI * 0.42;
+        island.add(h1, h2, h3);
+
+        // Lighthouse (Saltlight Terminus) or coastal beacon tower (Mango Tide)
+        const lh = createLighthouse();
+        if (isSaltlight) {
+          lh.position.set(-11, -0.78, -11);
+          lh.scale.setScalar(1.0);
+        } else {
+          lh.position.set(20, 1.4, -10);
+          lh.scale.setScalar(0.76);
+        }
+        island.add(lh);
+        animatedProps.beaconPivots.push(lh.userData.beamPivot);
+
+        // Wooden dock & bobbing boat off the cliff edge
+        const dock = createDockAndBoat();
+        dock.position.set(22, -1.8, isSaltlight ? 12 : -12);
+        dock.rotation.y = isSaltlight ? -0.35 : 0.45;
+        island.add(dock);
+        animatedProps.boats.push(dock.userData.boat);
+
+        // Trees & warm streetlights
+        const treeCoords = [
+          [9.5, -13, 'pine', 1.15],
+          [11.5, 13.5, isSaltlight ? 'cypress' : 'mango', 1.1],
+          [19.5, 11.5, 'mango', 1.2],
+          [26.5, -9, 'cypress', 1.05],
+          [-8.5, 9, isSaltlight ? 'pine' : 'mango', 1.08],
+          [-10.5, -2.5, 'cypress', 1.0],
+          [16, -15, 'mango', 0.95]
+        ];
+        treeCoords.forEach(([x, z, type, s]) => {
+          const t = createTree(type, s);
+          t.position.set(x, -0.78, z);
+          island.add(t);
+        });
+
+        [[2.2, -11.5], [2.2, 11.5], [10.5, -1.5], [17.5, 1.5]].forEach(([x, z]) => {
+          const sl = createStreetlight();
+          sl.position.set(x, x < 5 ? 0.52 : -0.78, z);
+          sl.rotation.y = Math.PI;
+          island.add(sl);
+        });
+
+        // Queuing townsfolk on platform
+        const rng = seededRandom(isSaltlight ? 202 : 303);
+        const folkArr = animatedProps.stationFolk[station.id];
+        for (let i = 0; i < 6; i++) {
+          const p = createTownsperson(rng);
+          const homeX = 3.2 + (i % 2) * 0.65;
+          const homeZ = -5.5 + i * 2.15;
+          p.position.set(homeX, 0.54, homeZ);
+          p.rotation.y = -Math.PI / 2;
+          p.userData.homeX = homeX;
+          p.userData.homeZ = homeZ;
+          p.userData.phase = rng() * Math.PI * 2;
+          island.add(p);
+          folkArr.push(p);
+        }
+
+        mainWorldRoot.add(island);
+      }
+
+      function buildDistantWorld() {
+        const specs = [
+          [-260, 26, -240, 22, 17, 22, true],
+          [270, 32, -230, 24, 18, 25, true],
+          [285, 8, 210, 18, 15, 20, false],
+          [-280, -4, 185, 19, 16, 18, false],
+          [15, 44, -330, 26, 20, 26, true],
+          [-65, 18, 320, 16, 14, 16, false],
+          [190, 56, -340, 14, 12, 14, false]
+        ];
+        specs.forEach(([x, y, z, rx, rz, dp, withHouse], i) => {
+          const grp = new THREE.Group();
+          grp.position.set(x, y, z);
+          grp.add(createFloatingRock(rx, rz, dp));
+          if (withHouse) {
+            const h = createHouse(6.2, 5.2, 5.2, i % 2 ? MATS.stuccoCream : MATS.stuccoPeach, MATS.roofRed);
+            h.position.set(0, 0, 0);
+            grp.add(h);
+          }
+          const t1 = createTree(i % 2 ? 'pine' : 'cypress', 1.3);
+          t1.position.set(-rx * 0.42, 0, rz * 0.25);
+          const t2 = createTree('mango', 1.1);
+          t2.position.set(rx * 0.38, 0, -rz * 0.28);
+          grp.add(t1, t2);
+          mainWorldRoot.add(grp);
+        });
+
+        // Distant circling railway orbits with glowing miniature trams
+        const orbitConfigs = [
+          { cx: 15, cy: 48, cz: -330, r: 46, speed: 0.22 },
+          { cx: 270, cy: 36, cz: -230, r: 38, speed: -0.28 }
+        ];
+        orbitConfigs.forEach((cfg) => {
+          const ringGeo = new THREE.TorusGeometry(cfg.r, 0.36, 6, 64);
+          ringGeo.rotateX(Math.PI / 2);
+          const ring = new THREE.Mesh(ringGeo, MATS.steel);
+          ring.position.set(cfg.cx, cfg.cy, cfg.cz);
+          mainWorldRoot.add(ring);
+
+          const miniTram = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.0, 5.6), MATS.tramGreen);
+          const glow = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.9, 4.4), MATS.windowGlow);
+          glow.position.y = 0.25;
+          miniTram.add(body, glow);
+          mainWorldRoot.add(miniTram);
+          animatedProps.orbitTrains.push({ mesh: miniTram, ...cfg, angle: Math.random() * Math.PI * 2 });
+        });
+      }
+
+      // =====================================================================
+      // 8. Retro Coastal Tram & Workshop Upgrade Parts
+      // =====================================================================
+      const UPGRADE_DEFS = [
+        {
+          id: 'hearthLeaves',
+          name: 'Hearth leaves',
+          icon: '🌿',
+          cost: 40,
+          desc: 'Lush green roof & trailing vines (+cornering comfort)'
+        },
+        {
+          id: 'littleCompanion',
+          name: 'Little Companion',
+          icon: '🐈',
+          cost: 40,
+          desc: 'Seaside cat mascot & brass bell (+arrival tips)'
+        },
+        {
+          id: 'luggageRack',
+          name: 'Voyager Luggage Rack',
+          icon: '🧳',
+          cost: 35,
+          desc: 'Wood roof rack & suitcases (+2 passenger seats)'
+        },
+        {
+          id: 'harborLanterns',
+          name: 'Harbor Lanterns',
+          icon: '🏮',
+          cost: 35,
+          desc: 'Glowing eaves lanterns (+crosswind stability)'
+        }
+      ];
+
+      function buildTram() {
+        // Orientation: -Z = front, +Z = rear, +X = right (platform door side), +Y = up
+        const root = new THREE.Group();
+        const bodyPivot = new THREE.Group(); // tilts with roll, sway, and corner lean
+        root.add(bodyPivot);
+
+        // Wooden chassis / underframe
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.44, 7.6), MATS.wood);
+        chassis.position.y = 0.62;
+        chassis.castShadow = true;
+        bodyPivot.add(chassis);
+
+        // Four rotating iron wheels
+        const wheels = [];
+        const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.2, 14);
+        wheelGeo.rotateZ(Math.PI / 2);
+        [[-0.74, -2.1], [0.74, -2.1], [-0.74, 2.1], [0.74, 2.1]].forEach(([x, z]) => {
+          const w = new THREE.Mesh(wheelGeo, MATS.iron);
+          w.position.set(x, 0.4, z);
+          bodyPivot.add(w);
+          wheels.push(w);
+        });
+
+        // Lower dark-green body shell
+        const lowerShell = new THREE.Mesh(new THREE.BoxGeometry(2.32, 1.08, 7.35), MATS.tramGreen);
+        lowerShell.position.y = 1.38;
+        lowerShell.castShadow = true;
+        bodyPivot.add(lowerShell);
+
+        // Brass belt trim line
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.1, 7.42), MATS.brass);
+        belt.position.y = 1.94;
+        bodyPivot.add(belt);
+
+        // Upper cream pillars around curved glass windows
+        const cornerPositions = [
+          [-1.08, -3.5], [1.08, -3.5], [-1.08, -1.2], [1.08, -1.2],
+          [-1.08, 1.2], [1.08, 1.2], [-1.08, 3.5], [1.08, 3.5]
+        ];
+        cornerPositions.forEach(([x, z]) => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.16, 0.22), MATS.tramCream);
+          pillar.position.set(x, 2.55, z);
+          bodyPivot.add(pillar);
+        });
+
+        // Glass cabin wrap
+        const glassWrap = new THREE.Mesh(new THREE.BoxGeometry(2.22, 1.08, 7.12), MATS.glass);
+        glassWrap.position.y = 2.54;
+        bodyPivot.add(glassWrap);
+
+        // Warm interior cabin glow light
+        const cabinLight = new THREE.PointLight(0xffcf82, 1.05, 11);
+        cabinLight.position.set(0, 2.75, 0);
+        bodyPivot.add(cabinLight);
+
+        // Rounded retro roof
+        const roofBase = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.26, 7.82), MATS.tramCream);
+        roofBase.position.y = 3.22;
+        roofBase.castShadow = true;
+        bodyPivot.add(roofBase);
+        const roofCrown = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.22, 7.6, 12), MATS.tramGreen);
+        roofCrown.rotation.x = Math.PI / 2;
+        roofCrown.scale.set(1, 1, 0.34);
+        roofCrown.position.y = 3.44;
+        roofCrown.castShadow = true;
+        bodyPivot.add(roofCrown);
+
+        // Starter roof vintage luggage bundle & small green awning trim
+        const starterSuitcase = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 0.42, 0.65),
+          new THREE.MeshStandardMaterial({ color: 0x9b5a34, roughness: 0.72 })
+        );
+        starterSuitcase.position.set(-0.35, 3.85, 1.2);
+        const awning = new THREE.Mesh(new THREE.BoxGeometry(2.58, 0.1, 7.4), MATS.vine);
+        awning.position.set(0, 3.16, 0);
+        bodyPivot.add(starterSuitcase, awning);
+
+        // Headlight (-Z front) + volumetric warm beam cone
+        const headlight = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), MATS.lanternGlow);
+        headlight.position.set(0, 1.45, -3.72);
+        const headlightRim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.16, 12), MATS.brass);
+        headlightRim.rotation.x = Math.PI / 2;
+        headlightRim.position.set(0, 1.45, -3.65);
+        const headBeam = new THREE.Mesh(
+          new THREE.ConeGeometry(2.8, 18, 14, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: 0xffe4a0,
+            transparent: true,
+            opacity: 0.14,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          })
+        );
+        headBeam.rotation.x = Math.PI / 2;
+        headBeam.position.set(0, 1.35, -12.7);
+        bodyPivot.add(headlight, headlightRim, headBeam);
+
+        // Red taillights (+Z rear)
+        const tailMat = new THREE.MeshStandardMaterial({ color: 0xff5a42, emissive: 0xd93822, emissiveIntensity: 1.4 });
+        [-0.75, 0.75].forEach((x) => {
+          const tl = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), tailMat);
+          tl.position.set(x, 1.35, 3.72);
+          bodyPivot.add(tl);
+        });
+
+        // Sliding doors on right (+X) platform side
+        const doorLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.85, 0.92), MATS.woodLight);
+        const doorRight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.85, 0.92), MATS.woodLight);
+        doorLeft.position.set(1.18, 1.82, -0.46);
+        doorRight.position.set(1.18, 1.82, 0.46);
+        bodyPivot.add(doorLeft, doorRight);
+
+        // Seated interior passengers (18 seat slots matching live count)
+        const seats = [];
+        const pColors = [0xc95f42, 0x3f6e8f, 0xd8a33e, 0x7a5c8a, 0x4c8a6b, 0xebe0cb];
+        for (let row = 0; row < 6; row++) {
+          for (const side of [-0.62, 0, 0.62]) {
+            if (side === 0 && row % 2 === 0) continue; // aisle space visually nice
+            const p = new THREE.Group();
+            const colIdx = side < 0 ? 0 : side > 0 ? 2 : 1;
+            const torso = new THREE.Mesh(
+              new THREE.BoxGeometry(0.42, 0.54, 0.34),
+              new THREE.MeshStandardMaterial({ color: pColors[(row * 3 + colIdx) % pColors.length] })
+            );
+            const head = new THREE.Mesh(
+              new THREE.SphereGeometry(0.19, 8, 8),
+              new THREE.MeshStandardMaterial({ color: 0xf4cfb0 })
+            );
+            head.position.y = 0.42;
+            p.add(torso, head);
+            p.position.set(side, 1.98, -2.55 + row * 1.02);
+            bodyPivot.add(p);
+            seats.push(p);
+          }
+        }
+        // Extra 4 standing/bench slots to hit 18 total
+        while (seats.length < 18) {
+          const p = new THREE.Group();
+          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.54, 0.34), new THREE.MeshStandardMaterial({ color: pColors[seats.length % pColors.length] }));
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshStandardMaterial({ color: 0xf1c7a4 }));
+          head.position.y = 0.42;
+          p.add(torso, head);
+          p.position.set((seats.length % 2 ? -0.25 : 0.25), 2.02, -2.1 + (seats.length - 14) * 1.3);
+          bodyPivot.add(p);
+          seats.push(p);
+        }
+
+        // ---- Upgrade Group 1: Hearth leaves (lush green roof canopy + trailing vines + blossoms)
+        const hearthLeaves = new THREE.Group();
+        hearthLeaves.visible = false;
+        const lushRoof = new THREE.Mesh(new THREE.BoxGeometry(2.68, 0.32, 7.65), MATS.vine);
+        lushRoof.position.y = 3.56;
+        hearthLeaves.add(lushRoof);
+        for (let z = -3.3; z <= 3.3; z += 1.1) {
+          for (const side of [-1, 1]) {
+            const clump = new THREE.Mesh(new THREE.IcosahedronGeometry(0.44, 0), MATS.pineLight);
+            clump.position.set(side * 1.28, 3.38, z);
+            hearthLeaves.add(clump);
+            const drop = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.72, 5), MATS.vine);
+            drop.rotation.x = Math.PI;
+            drop.position.set(side * 1.28, 2.95, z);
+            hearthLeaves.add(drop);
+            if (Math.abs(z) % 2 < 1) {
+              const blossom = new THREE.Mesh(
+                new THREE.SphereGeometry(0.12, 6, 6),
+                z < 0 ? MATS.flowerPink : MATS.flowerYellow
+              );
+              blossom.position.set(side * 1.42, 3.45, z + 0.15);
+              hearthLeaves.add(blossom);
+            }
+          }
+        }
+        bodyPivot.add(hearthLeaves);
+
+        // ---- Upgrade Group 2: Little Companion (cute seaside cat + brass bell on front roof)
+        const littleCompanion = new THREE.Group();
+        littleCompanion.visible = false;
+        const catBody = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf6e6cb, roughness: 0.75 })
+        );
+        catBody.scale.set(0.9, 1.0, 1.25);
+        catBody.position.set(0, 3.92, -3.15);
+        const catHead = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 10, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf6e6cb, roughness: 0.75 })
+        );
+        catHead.position.set(0, 4.24, -3.45);
+        const earGeo = new THREE.ConeGeometry(0.09, 0.2, 4);
+        const earL = new THREE.Mesh(earGeo, MATS.roofTerra);
+        const earR = new THREE.Mesh(earGeo, MATS.roofTerra);
+        earL.position.set(-0.15, 4.46, -3.42);
+        earR.position.set(0.15, 4.46, -3.42);
+        const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.05, 6, 12), MATS.roofRed);
+        scarf.rotation.x = Math.PI / 2;
+        scarf.position.set(0, 4.06, -3.38);
+        const bell = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), MATS.brass);
+        bell.position.set(0.48, 3.85, -3.28);
+        littleCompanion.add(catBody, catHead, earL, earR, scarf, bell);
+        bodyPivot.add(littleCompanion);
+
+        // ---- Upgrade Group 3: Voyager Luggage Rack (slatted wood rack + vintage trunks)
+        const luggageRack = new THREE.Group();
+        luggageRack.visible = false;
+        const railBarGeo = new THREE.BoxGeometry(0.08, 0.28, 3.9);
+        const barL = new THREE.Mesh(railBarGeo, MATS.brass);
+        const barR = new THREE.Mesh(railBarGeo, MATS.brass);
+        barL.position.set(-0.98, 3.82, 0.9);
+        barR.position.set(0.98, 3.82, 0.9);
+        luggageRack.add(barL, barR);
+        const trunkColors = [0x8b4a2b, 0x2f5a75, 0xc9963f, 0x6f394c];
+        [
+          [-0.4, 3.98, 0.1, 0.85, 0.45, 0.72],
+          [0.42, 4.02, 0.4, 0.75, 0.52, 0.68],
+          [0.1, 4.02, 1.55, 1.35, 0.52, 0.82],
+          [-0.3, 4.38, 1.55, 0.7, 0.34, 0.52]
+        ].forEach(([x, y, z, w, h, d], idx) => {
+          const trunk = new THREE.Mesh(
+            new THREE.BoxGeometry(w, h, d),
+            new THREE.MeshStandardMaterial({ color: trunkColors[idx], roughness: 0.68 })
+          );
+          trunk.position.set(x, y, z);
+          luggageRack.add(trunk);
+        });
+        bodyPivot.add(luggageRack);
+
+        // ---- Upgrade Group 4: Harbor Lanterns (6 glowing warm lanterns hanging along eaves)
+        const harborLanterns = new THREE.Group();
+        harborLanterns.visible = false;
+        const lanternMeshes = [];
+        for (const side of [-1, 1]) {
+          for (const z of [-2.4, 0, 2.4]) {
+            const hanger = new THREE.Group();
+            hanger.position.set(side * 1.34, 3.06, z);
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), MATS.lanternGlow);
+            bulb.position.y = -0.22;
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.08, 8), MATS.iron);
+            cap.position.y = -0.05;
+            const halo = new THREE.Sprite(
+              new THREE.SpriteMaterial({ map: warmGlowTex, transparent: true, opacity: 0.85, depthWrite: false })
+            );
+            halo.position.y = -0.22;
+            halo.scale.set(1.9, 1.9, 1);
+            hanger.add(cap, bulb, halo);
+            harborLanterns.add(hanger);
+            lanternMeshes.push(hanger);
+          }
+        }
+        const lanternLight = new THREE.PointLight(0xffb44c, 1.25, 18);
+        lanternLight.position.set(0, 2.9, 0);
+        harborLanterns.add(lanternLight);
+        bodyPivot.add(harborLanterns);
+
+        return {
+          root,
+          bodyPivot,
+          wheels,
+          doorLeft,
+          doorRight,
+          seats,
+          upgrades: { hearthLeaves, littleCompanion, luggageRack, harborLanterns },
+          lanternMeshes,
+          catGroup: littleCompanion
+        };
+      }
+
+      // =====================================================================
+      // 9. Scene 2: Oliver's Cloudworks Isometric Workshop Island
+      // =====================================================================
+      const WORKSHOP_ORIGIN = new THREE.Vector3(420, 16, -240);
+
+      function buildWorkshopIsland() {
+        const g = new THREE.Group();
+        g.position.copy(WORKSHOP_ORIGIN);
+
+        // Floating rocky island base
+        g.add(createFloatingRock(26, 22, 22));
+
+        // Stone circular turntable bay
+        const turntable = new THREE.Mesh(new THREE.CylinderGeometry(6.8, 7.1, 0.45, 24), MATS.stone);
+        turntable.position.set(0, 0.05, 0);
+        turntable.receiveShadow = true;
+        g.add(turntable);
+
+        // Railway rails exiting toward -Z bridge into the clouds
+        for (const x of [-0.72, 0.72]) {
+          const r = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 38), MATS.steel);
+          r.position.set(x, 0.34, -14);
+          g.add(r);
+        }
+        for (let z = 4; z >= -32; z -= 1.4) {
+          const tie = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.32), MATS.woodDark);
+          tie.position.set(0, 0.25, z);
+          g.add(tie);
+        }
+
+        // Glass & timber shed frame framing the tram bay
+        const shed = new THREE.Group();
+        for (const x of [-4.6, 4.6]) {
+          for (const z of [-4.5, 0, 4.5]) {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.38, 6.2, 0.38), MATS.wood);
+            col.position.set(x, 3.1, z);
+            col.castShadow = true;
+            shed.add(col);
+          }
+          const beam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.38, 10.2), MATS.woodDark);
+          beam.position.set(x, 6.2, 0);
+          shed.add(beam);
+        }
+        const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.22, 10.6), MATS.glass);
+        shedRoof.position.set(0, 6.45, 0);
+        shed.add(shedRoof);
+        g.add(shed);
+
+        // Overhead animated gantry crane
+        const crane = new THREE.Group();
+        crane.position.set(0, 6.0, -2.5);
+        const gantry = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.45, 0.65), MATS.brass);
+        crane.add(gantry);
+        const trolley = new THREE.Group();
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), MATS.iron);
+        cable.position.y = -0.5;
+        const hook = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.08, 6, 12), MATS.brass);
+        hook.position.y = -1.1;
+        const oldPartProp = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.35, 1.1), MATS.roofTerra);
+        oldPartProp.position.y = -1.45;
+        oldPartProp.visible = false;
+        trolley.add(cable, hook, oldPartProp);
+        crane.add(trolley);
+        g.add(crane);
+
+        // Oliver's charming red-roofed house beside the bay
+        const oliverHouse = createHouse(6.6, 5.4, 5.6, MATS.stuccoCream, MATS.roofRed);
+        oliverHouse.position.set(-11.8, 0, 2.5);
+        oliverHouse.rotation.y = Math.PI * 0.45;
+        g.add(oliverHouse);
+
+        // Workshop sign
+        const signTex = makeSignTexture("Oliver's Cloudworks", "Airship & Tram Refit", '#faf2e1', '#1f5440');
+        const wsSign = new THREE.Mesh(
+          new THREE.BoxGeometry(5.6, 1.4, 0.2),
+          [MATS.wood, MATS.wood, MATS.wood, MATS.wood, new THREE.MeshBasicMaterial({ map: signTex }), MATS.wood]
+        );
+        wsSign.position.set(9.5, 2.4, 4.5);
+        wsSign.rotation.y = -0.35;
+        const signPost = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.4, 0.24), MATS.woodDark);
+        signPost.position.set(9.5, 1.1, 4.5);
+        g.add(wsSign, signPost);
+
+        // Lumber stacks, crates, warm streetlights & trees
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.8), MATS.woodLight);
+        crate.position.set(7.6, 0.7, -2.5);
+        const crate2 = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.0, 1.3), MATS.wood);
+        crate2.position.set(8.8, 0.5, -0.8);
+        g.add(crate, crate2);
+
+        [[-9, -9, 'pine', 1.2], [11.5, -8, 'mango', 1.15], [-14, 11, 'cypress', 1.0], [9, 10, 'pine', 1.05]].forEach(
+          ([x, z, type, s]) => {
+            const t = createTree(type, s);
+            t.position.set(x, 0, z);
+            g.add(t);
+          }
+        );
+        [[6.2, 5.2], [-6.2, 5.2], [6.2, -5.2]].forEach(([x, z]) => {
+          const sl = createStreetlight();
+          sl.position.set(x, 0, z);
+          g.add(sl);
+        });
+
+        // Warm workshop lighting
+        const wsLight = new THREE.PointLight(0xffcb80, 2.2, 34);
+        wsLight.position.set(0, 7.5, 1);
+        g.add(wsLight);
+
+        // Golden sparkle puff particles used during refit
+        const sparkGeo = new THREE.SphereGeometry(0.22, 6, 6);
+        const sparks = [];
+        for (let i = 0; i < 18; i++) {
+          const s = new THREE.Mesh(
+            sparkGeo,
+            new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffe48f : 0xa5f0b8, transparent: true, opacity: 0.9 })
+          );
+          s.visible = false;
+          g.add(s);
+          sparks.push({ mesh: s, vx: 0, vy: 0, vz: 0, life: 0 });
+        }
+
+        workshopRoot.add(g);
+        return { root: g, crane, trolley, cable, hook, oldPartProp, sparks };
+      }
+
+      // =====================================================================
+      // 10. Wind Ribbon Visuals (for Crosswind zones)
+      // =====================================================================
+      function createWindRibbons() {
+        const group = new THREE.Group();
+        const ribbons = [];
+        const geo = new THREE.BoxGeometry(0.06, 0.06, 6.2);
+        const mat = new THREE.MeshBasicMaterial({ color: 0xebf4ff, transparent: true, opacity: 0.45 });
+        for (let i = 0; i < 14; i++) {
+          const m = new THREE.Mesh(geo, mat);
+          m.visible = false;
+          group.add(m);
+          ribbons.push({
+            mesh: m,
+            offsetX: (Math.random() - 0.5) * 18,
+            offsetY: 1 + Math.random() * 6,
+            offsetZ: (Math.random() - 0.5) * 24,
+            speed: 18 + Math.random() * 14
+          });
+        }
+        mainWorldRoot.add(group);
+        return { group, ribbons };
+      }
+
+      // =====================================================================
+      // 11. Build World & Initialize State
+      // =====================================================================
+      buildEnvironment();
+      const track = new TrackSystem();
+      buildStationIsland(track.stations[0], track, true);
+      buildStationIsland(track.stations[1], track, false);
+      buildDistantWorld();
+      const tram = buildTram();
+      mainWorldRoot.add(tram.root);
+      const workshop = buildWorkshopIsland();
+      const windVisuals = createWindRibbons();
+      const sound = new SoundEngine();
+
+      // Game State
+      const state = {
+        mode: 'driving', // 'driving' | 'workshop'
+        u: track.stations[0].u,
+        speed: 0, // m/s (display km/h = speed * 3.6)
+        maxSpeed: 20, // 72 km/h
+        throttle: 0,
+        brake: 0,
+        prevAccel: 0,
+        lean: 0, // visual & physics body roll
+        playerTrim: 0, // -1 left, +1 right
+        wheelRot: 0,
+        distTraveled: 0,
+        nextStationIdx: 1, // starts at Saltlight Terminus -> heading to Mango Tide
+        passengers: 12,
+        maxPassengers: 16,
+        coins: 120,
+        streak: 1,
+        streakBrokenThisLeg: false,
+        legComfort: 100,
+        doorPhase: 'closed', // 'closed' | 'opening' | 'open' | 'closing'
+        doorTimer: 0,
+        doorOpenAmt: 0,
+        dockLockCooldown: 0,
+        viewMode: 0,
+        viewNames: ['Chase', 'Scenic', 'Cab', 'Panorama'],
+        ownedUpgrades: {
+          hearthLeaves: false,
+          littleCompanion: false,
+          luggageRack: false,
+          harborLanterns: false
+        },
+        selectedUpgrades: {
+          hearthLeaves: false,
+          littleCompanion: false,
+          luggageRack: false,
+          harborLanterns: false
+        },
+        hasMoved: false,
+        wsRefitting: false,
+        wsTimer: 0,
+        wsPendingIds: [],
+        wsDepartureZ: 0,
+        wsSubtitlePhase: 0
+      };
+
+      const keys = { w: false, s: false, a: false, d: false };
+
+      // UI refs
+      const ui = {
+        curtain: document.getElementById('curtain'),
+        hud: document.getElementById('hud'),
+        dest: document.getElementById('hud-dest'),
+        coins: document.getElementById('hud-coins'),
+        streak: document.getElementById('hud-streak'),
+        passengers: document.getElementById('hud-passengers'),
+        condition: document.getElementById('hud-condition'),
+        stationA: document.getElementById('station-label-a'),
+        stationB: document.getElementById('station-label-b'),
+        comfortBar: document.getElementById('comfort-bar'),
+        comfortText: document.getElementById('comfort-text'),
+        routeMarker: document.getElementById('route-marker'),
+        speedValue: document.getElementById('speed-value'),
+        speedBar: document.getElementById('speed-bar'),
+        balanceDot: document.getElementById('balance-dot'),
+        slopeHint: document.getElementById('slope-hint'),
+        subtitle: document.getElementById('subtitle-box'),
+        bonusPop: document.getElementById('bonus-pop'),
+        startHint: document.getElementById('start-hint'),
+        btnWorkshop: document.getElementById('btn-workshop'),
+        btnView: document.getElementById('btn-view'),
+        btnSound: document.getElementById('btn-sound'),
+        btnPower: document.getElementById('btn-power'),
+        btnBrake: document.getElementById('btn-brake'),
+        btnTrimL: document.getElementById('btn-trim-left'),
+        btnTrimR: document.getElementById('btn-trim-right'),
+        wsUI: document.getElementById('workshop-ui'),
+        wsCoins: document.getElementById('ws-coins'),
+        wsPopup: document.getElementById('workshop-popup'),
+        partList: document.getElementById('part-list'),
+        btnWsLeave: document.getElementById('btn-ws-leave'),
+        btnWsRefit: document.getElementById('btn-ws-refit'),
+        wsProgress: document.getElementById('workshop-progress'),
+        wsStageTitle: document.getElementById('ws-stage-title'),
+        wsBarFill: document.getElementById('ws-bar-fill'),
+        wsPct: document.getElementById('ws-pct')
+      };
+
+      let subtitleTimer = 0;
+      function showSubtitle(text, duration = 3.2, isWarn = false) {
+        ui.subtitle.textContent = text;
+        ui.subtitle.classList.toggle('warn', isWarn);
+        ui.subtitle.classList.add('show');
+        subtitleTimer = duration;
+      }
+
+      let bonusTimer = 0;
+      function showBonus(text) {
+        ui.bonusPop.textContent = text;
+        ui.bonusPop.classList.add('show');
+        bonusTimer = 3.4;
+      }
+
+      function syncTramAppearance() {
+        tram.upgrades.hearthLeaves.visible = state.ownedUpgrades.hearthLeaves;
+        tram.upgrades.littleCompanion.visible = state.ownedUpgrades.littleCompanion;
+        tram.upgrades.luggageRack.visible = state.ownedUpgrades.luggageRack;
+        tram.upgrades.harborLanterns.visible = state.ownedUpgrades.harborLanterns;
+        state.maxPassengers = state.ownedUpgrades.luggageRack ? 18 : 16;
+        state.passengers = Math.min(state.passengers, state.maxPassengers);
+        tram.seats.forEach((seat, i) => {
+          seat.visible = i < state.passengers;
+        });
+      }
+      syncTramAppearance();
+
+      // Compute shortest signed distance around the closed loop (in world units)
+      function signedLoopDist(fromU, toU) {
+        let du = wrapUnit(toU - fromU);
+        if (du > 0.5) du -= 1;
+        return du * track.length;
+      }
+
+      // Route progress between Saltlight (0) and Mango Tide (1)
+      function getLegProgress() {
+        const s0 = track.stations[0].u;
+        const s1 = track.stations[1].u;
+        const spanForward = wrapUnit(s1 - s0);
+        const curForward = wrapUnit(state.u - s0);
+        if (curForward <= spanForward) {
+          return clamp(curForward / spanForward, 0, 1);
+        }
+        // Return half maps from 1 back to 0 so the dot smoothly shuttles between station names
+        const spanBack = 1 - spanForward;
+        return clamp(1 - (curForward - spanForward) / spanBack, 0, 1);
+      }
+
+      function updateHUD(frame) {
+        const dest = track.stations[state.nextStationIdx];
+        ui.dest.textContent = dest.name;
+        ui.coins.textContent = `● ${state.coins} coins`;
+        ui.wsCoins.textContent = String(state.coins);
+
+        if (state.streak > 0) {
+          ui.streak.textContent = `Streak x${state.streak}`;
+          ui.streak.classList.remove('broken');
+        } else {
+          ui.streak.textContent = 'Streak broken';
+          ui.streak.classList.add('broken');
+        }
+
+        ui.passengers.textContent = `${state.passengers}/${state.maxPassengers} aboard`;
+
+        const isWindy = frame.wind > 0.35;
+        ui.condition.classList.toggle('windy', isWindy);
+        ui.condition.innerHTML = `<span class="pill-dot"></span>${isWindy ? 'Crosswind' : 'Steady'}`;
+
+        ui.stationA.classList.toggle('active-dest', state.nextStationIdx === 0);
+        ui.stationB.classList.toggle('active-dest', state.nextStationIdx === 1);
+
+        const prog = getLegProgress();
+        ui.routeMarker.style.left = `${(prog * 100).toFixed(1)}%`;
+
+        const cPct = Math.round(clamp(state.legComfort, 0, 100));
+        ui.comfortBar.style.transform = `scaleX(${cPct / 100})`;
+        ui.comfortBar.style.backgroundColor = cPct >= 70 ? 'var(--good)' : cPct >= 45 ? 'var(--warn)' : 'var(--bad)';
+        const feel = cPct >= 82 ? 'Smooth ride' : cPct >= 58 ? 'Slightly bumpy' : 'Rough balance';
+        ui.comfortText.textContent = `${cPct}% · ${feel}`;
+
+        const kmh = Math.round(Math.abs(state.speed) * 3.6);
+        ui.speedValue.textContent = String(kmh);
+        ui.speedBar.style.transform = `scaleX(${clamp(kmh / 72, 0, 1)})`;
+
+        ui.balanceDot.style.left = `${(clamp(0.5 + state.lean * 0.9, 0.06, 0.94) * 100).toFixed(1)}%`;
+
+        const pitch = frame.tangent.y;
+        const slopeLabel = pitch > 0.04 ? 'Uphill climb' : pitch < -0.04 ? 'Downhill slope' : 'Level rail';
+        const curveLabel = frame.curvature > 0.55 ? 'Elevated curve' : isWindy ? 'Hold A/D vs wind' : 'Ease off on curves';
+        ui.slopeHint.textContent = `${slopeLabel} · ${curveLabel}`;
+      }
+
+      // =====================================================================
+      // 12. Workshop UI & Animated Refit Choreography (Scene 2)
+      // =====================================================================
+      function renderWorkshopList() {
+        ui.partList.innerHTML = '';
+        let pendingCost = 0;
+        let pendingCount = 0;
+
+        UPGRADE_DEFS.forEach((def) => {
+          const owned = state.ownedUpgrades[def.id];
+          const selected = state.selectedUpgrades[def.id];
+          if (!owned && selected) {
+            pendingCost += def.cost;
+            pendingCount++;
+          }
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `part-item${owned ? ' owned' : ''}${selected ? ' selected' : ''}`;
+          btn.innerHTML = `
+            <div class="part-info">
+              <div class="part-badge">${def.icon}</div>
+              <div>
+                <div class="part-title">${def.name}</div>
+                <div class="part-desc">${def.desc}</div>
+              </div>
+            </div>
+            <div class="part-price">${owned ? 'Installed' : `${def.cost} coins`}</div>
+          `;
+          btn.addEventListener('click', () => {
+            if (owned) return;
+            sound.unlock();
+            sound.playClack(0.3);
+            state.selectedUpgrades[def.id] = !state.selectedUpgrades[def.id];
+            renderWorkshopList();
+          });
+          ui.partList.appendChild(btn);
+        });
+
+        const canAfford = pendingCost <= state.coins;
+        if (pendingCount === 0) {
+          ui.btnWsRefit.textContent = 'Preview Refit Animation';
+          ui.btnWsRefit.disabled = false;
+        } else if (!canAfford) {
+          ui.btnWsRefit.textContent = `Need ${pendingCost} coins`;
+          ui.btnWsRefit.disabled = true;
+        } else {
+          ui.btnWsRefit.textContent = `Apply Refit (${pendingCost} coins)`;
+          ui.btnWsRefit.disabled = false;
+        }
+      }
+
+      function transitionCurtain(midCallback) {
+        ui.curtain.classList.add('active');
+        setTimeout(() => {
+          midCallback();
+          setTimeout(() => ui.curtain.classList.remove('active'), 80);
+        }, 420);
+      }
+
+      function enterWorkshop() {
+        if (state.mode === 'workshop') return;
+        sound.unlock();
+        sound.playChime([440, 554.37, 659.25], 0.1, 0.16);
+        transitionCurtain(() => {
+          state.mode = 'workshop';
+          state.speed = 0;
+          state.wsRefitting = false;
+          state.wsTimer = 0;
+          state.wsDepartureZ = 0;
+          state.wsSubtitlePhase = 0;
+          // Auto-select first affordable unowned upgrades to make testing effortless
+          Object.keys(state.selectedUpgrades).forEach((k) => (state.selectedUpgrades[k] = false));
+          let budget = state.coins;
+          for (const def of UPGRADE_DEFS) {
+            if (!state.ownedUpgrades[def.id] && def.cost <= budget && def.id !== 'luggageRack') {
+              // Suggest Hearth leaves + Little Companion first (iconic prompt pair)
+              if (def.id === 'hearthLeaves' || def.id === 'littleCompanion') {
+                state.selectedUpgrades[def.id] = true;
+                budget -= def.cost;
+              }
+            }
+          }
+
+          mainWorldRoot.visible = false;
+          workshopRoot.visible = true;
+
+          // Move the exact same live tram mesh onto Oliver's turntable
+          workshopRoot.add(tram.root);
+          tram.root.position.copy(WORKSHOP_ORIGIN).add(new THREE.Vector3(0, 0.3, 0));
+          tram.root.rotation.set(0, 0, 0);
+          tram.bodyPivot.rotation.set(0, 0, 0);
+          tram.doorLeft.position.z = -0.46;
+          tram.doorRight.position.z = 0.46;
+
+          // Reset workshop crane pose
+          workshop.crane.position.set(0, 6.0, -3.4);
+          workshop.trolley.position.set(0, 0, 0);
+          workshop.oldPartProp.visible = false;
+
+          ui.hud.classList.add('hidden');
+          ui.wsUI.classList.add('visible');
+          ui.wsPopup.classList.remove('hidden');
+          ui.wsProgress.classList.remove('visible');
+          renderWorkshopList();
+        });
+      }
+
+      function exitWorkshop() {
+        transitionCurtain(() => {
+          state.mode = 'driving';
+          state.wsRefitting = false;
+          workshopRoot.visible = false;
+          mainWorldRoot.visible = true;
+          mainWorldRoot.add(tram.root);
+          syncTramAppearance();
+          updateTramTransform(0, 0);
+
+          ui.wsUI.classList.remove('visible');
+          ui.hud.classList.remove('hidden');
+          showSubtitle('Next stop: the Coastal Line.', 3.4, false);
+        });
+      }
+
+      function spawnWorkshopSparks(yOffset = 3.8) {
+        workshop.sparks.forEach((s) => {
+          s.mesh.visible = true;
+          s.mesh.position.set((Math.random() - 0.5) * 2.2, yOffset, (Math.random() - 0.5) * 5.2);
+          s.vx = (Math.random() - 0.5) * 3.8;
+          s.vy = 2.2 + Math.random() * 2.8;
+          s.vz = (Math.random() - 0.5) * 3.8;
+          s.life = 0.7 + Math.random() * 0.5;
+        });
+      }
+
+      function startWorkshopRefit() {
+        sound.unlock();
+        const chosen = UPGRADE_DEFS.filter((d) => !state.ownedUpgrades[d.id] && state.selectedUpgrades[d.id]);
+        const cost = chosen.reduce((sum, d) => sum + d.cost, 0);
+        if (cost > state.coins) return;
+
+        state.coins -= cost;
+        state.wsPendingIds = chosen.map((d) => d.id);
+        state.wsRefitting = true;
+        state.wsTimer = 0;
+        state.wsDepartureZ = 0;
+        state.wsSubtitlePhase = 0;
+
+        ui.wsCoins.textContent = String(state.coins);
+        ui.wsPopup.classList.add('hidden');
+        ui.wsProgress.classList.add('visible');
+        ui.wsStageTitle.textContent = 'Hearth leaves — Lifting the old part';
+        ui.wsBarFill.style.transform = 'scaleX(0)';
+        ui.wsPct.textContent = '0%';
+        sound.playChime([392, 493.88], 0.12, 0.16);
+      }
+
+      function updateWorkshop(dt, elapsed) {
+        // Crisp diorama top-down isometric framing
+        const target = WORKSHOP_ORIGIN.clone().add(new THREE.Vector3(0, 1.8, -1.5 - state.wsDepartureZ * 0.35));
+        workshopCamera.position.set(
+          WORKSHOP_ORIGIN.x + 36,
+          WORKSHOP_ORIGIN.y + 28,
+          WORKSHOP_ORIGIN.z + 36
+        );
+        workshopCamera.lookAt(target);
+
+        // Update golden spark particles
+        workshop.sparks.forEach((s) => {
+          if (s.life > 0) {
+            s.life -= dt;
+            s.mesh.position.x += s.vx * dt;
+            s.mesh.position.y += s.vy * dt;
+            s.mesh.position.z += s.vz * dt;
+            s.vy -= 4.5 * dt;
+            s.mesh.material.opacity = clamp(s.life, 0, 1);
+            if (s.life <= 0) s.mesh.visible = false;
+          }
+        });
+
+        // Subtle idle cat bob inside workshop too
+        if (tram.catGroup.visible) {
+          tram.catGroup.position.y = Math.sin(elapsed * 2.8) * 0.03;
+        }
+
+        if (!state.wsRefitting) return;
+
+        state.wsTimer += dt;
+        const t = state.wsTimer;
+
+        if (t < 2.2) {
+          // Stage 1: Crane lowers hook & lifts old roof piece
+          const p = clamp(t / 2.2, 0, 1);
+          workshop.crane.position.z = lerp(-3.2, 0.0, clamp(p * 1.4, 0, 1));
+          const cableLen = p < 0.45 ? lerp(0.8, 2.2, p / 0.45) : lerp(2.2, 0.65, (p - 0.45) / 0.55);
+          workshop.cable.scale.y = cableLen;
+          workshop.cable.position.y = -cableLen * 0.5;
+          workshop.hook.position.y = -cableLen;
+          workshop.oldPartProp.position.y = -cableLen - 0.32;
+          workshop.oldPartProp.visible = p >= 0.45;
+          if (p > 0.44 && state.wsSubtitlePhase === 0) {
+            state.wsSubtitlePhase = 1;
+            spawnWorkshopSparks(3.7);
+            sound.playClack(0.5);
+          }
+          const pct = Math.round(p * 48);
+          ui.wsBarFill.style.transform = `scaleX(${pct / 100})`;
+          ui.wsPct.textContent = `${pct}%`;
+          ui.wsStageTitle.textContent = 'Hearth leaves — Lifting the old part';
+        } else if (t < 4.5) {
+          // Stage 2: Preparing tram & equipping selected upgrades
+          const p = clamp((t - 2.2) / 2.3, 0, 1);
+          if (state.wsSubtitlePhase < 2) {
+            state.wsSubtitlePhase = 2;
+            state.wsPendingIds.forEach((id) => {
+              state.ownedUpgrades[id] = true;
+            });
+            syncTramAppearance();
+            spawnWorkshopSparks(3.9);
+            sound.playRefit();
+          }
+          workshop.oldPartProp.visible = false;
+          workshop.crane.position.z = lerp(0.0, -3.5, p);
+          const cableLen = lerp(0.65, 1.35, Math.sin(p * Math.PI));
+          workshop.cable.scale.y = cableLen;
+          workshop.cable.position.y = -cableLen * 0.5;
+          workshop.hook.position.y = -cableLen;
+
+          const pct = 48 + Math.round(p * 52);
+          ui.wsBarFill.style.transform = `scaleX(${pct / 100})`;
+          ui.wsPct.textContent = `${pct}%`;
+          ui.wsStageTitle.textContent = 'Little Companion — Preparing the tram';
+        } else if (t < 7.0) {
+          // Stage 3: Tram departs along exit bridge into the clouds!
+          const p = clamp((t - 4.5) / 2.5, 0, 1);
+          if (state.wsSubtitlePhase < 3) {
+            state.wsSubtitlePhase = 3;
+            sound.playBell();
+            ui.wsBarFill.style.transform = 'scaleX(1)';
+            ui.wsPct.textContent = '100%';
+            ui.wsStageTitle.textContent = 'All aboard.';
+          }
+          if (t >= 5.6 && state.wsSubtitlePhase < 4) {
+            state.wsSubtitlePhase = 4;
+            ui.wsStageTitle.textContent = 'Next stop: the Coastal Line.';
+          }
+          state.wsDepartureZ = p * p * 26;
+          tram.root.position.z = WORKSHOP_ORIGIN.z - state.wsDepartureZ;
+          tram.wheels.forEach((w) => (w.rotation.x -= dt * 6));
+        } else {
+          exitWorkshop();
+        }
+      }
+
+      // =====================================================================
+      // 13. Driving Physics, Comfort, Streak, Boarding & Rail Camera
+      // =====================================================================
+      const camPos = new THREE.Vector3();
+      const camLook = new THREE.Vector3();
+      let camInited = false;
+
+      function updateTramTransform(elapsed, dt) {
+        const fr = track.getFrameAt(state.u);
+        const basis = new THREE.Matrix4().makeBasis(fr.right, fr.up, fr.tangent.clone().negate());
+        tram.root.position.copy(fr.pos);
+        tram.root.quaternion.setFromRotationMatrix(basis);
+
+        // Gentle rhythmic swaying + lean from cornering/wind/balance
+        const speedNorm = clamp(Math.abs(state.speed) / state.maxSpeed, 0, 1);
+        const railSway = Math.sin(state.distTraveled * 0.68) * 0.028 * speedNorm;
+        const microPitch = Math.cos(state.distTraveled * 0.42) * 0.008 * speedNorm;
+        tram.bodyPivot.rotation.z = -state.lean * 0.14 + railSway;
+        tram.bodyPivot.rotation.x = microPitch;
+
+        // Rotating wheels
+        state.wheelRot -= (state.speed / 0.4) * dt;
+        tram.wheels.forEach((w) => (w.rotation.x = state.wheelRot));
+
+        // Sliding doors
+        tram.doorLeft.position.z = lerp(-0.46, -1.28, state.doorOpenAmt);
+        tram.doorRight.position.z = lerp(0.46, 1.28, state.doorOpenAmt);
+
+        // Animated upgrade details
+        if (tram.upgrades.harborLanterns.visible) {
+          tram.lanternMeshes.forEach((lm, idx) => {
+            lm.rotation.z = Math.sin(elapsed * 3.1 + idx) * (0.06 + speedNorm * 0.12) - state.lean * 0.15;
+          });
+        }
+        if (tram.catGroup.visible) {
+          tram.catGroup.position.y = Math.sin(elapsed * 3.2) * 0.03 * (0.4 + speedNorm);
+        }
+
+        // Crosswind white wind streaks rushing across tram
+        const windActive = fr.wind > 0.35;
+        windVisuals.group.position.copy(fr.pos);
+        windVisuals.group.quaternion.copy(tram.root.quaternion);
+        windVisuals.ribbons.forEach((r) => {
+          r.mesh.visible = windActive;
+          if (!windActive) return;
+          r.offsetX += r.speed * dt;
+          if (r.offsetX > 14) r.offsetX = -14;
+          r.mesh.position.set(r.offsetX, r.offsetY, r.offsetZ);
+          r.mesh.rotation.y = Math.PI * 0.48;
+        });
+
+        // Rail-following camera modes
+        const mode = state.viewMode;
+        const desiredPos = new THREE.Vector3();
+        const desiredLook = new THREE.Vector3();
+        if (mode === 0) {
+          // Chase Rail (classic Zelda minecart feel — offset left so station shelter stays clear!)
+          desiredPos.copy(fr.pos)
+            .addScaledVector(fr.tangent, -15.5)
+            .addScaledVector(fr.up, 6.2)
+            .addScaledVector(fr.right, -3.2 + state.playerTrim * 2.2);
+          desiredLook.copy(fr.pos)
+            .addScaledVector(fr.tangent, 12)
+            .addScaledVector(fr.up, 2.0);
+        } else if (mode === 1) {
+          // Scenic Coastal Side
+          desiredPos.copy(fr.pos)
+            .addScaledVector(fr.tangent, -4.5)
+            .addScaledVector(fr.up, 4.8)
+            .addScaledVector(fr.right, 15.5 + state.playerTrim * 3.0);
+          desiredLook.copy(fr.pos)
+            .addScaledVector(fr.tangent, 4.0)
+            .addScaledVector(fr.up, 2.1);
+        } else if (mode === 2) {
+          // Driver Cab (front window looking over the tracks)
+          desiredPos.copy(fr.pos)
+            .addScaledVector(fr.tangent, 3.2)
+            .addScaledVector(fr.up, 2.65)
+            .addScaledVector(fr.right, state.playerTrim * 0.45);
+          desiredLook.copy(fr.pos)
+            .addScaledVector(fr.tangent, 32)
+            .addScaledVector(fr.up, 1.4);
+        } else {
+          // Aerial Panorama
+          desiredPos.copy(fr.pos)
+            .addScaledVector(fr.tangent, -24)
+            .addScaledVector(fr.up, 21)
+            .addScaledVector(fr.right, 18);
+          desiredLook.copy(fr.pos).addScaledVector(fr.tangent, 10);
+        }
+
+        if (!camInited) {
+          camPos.copy(desiredPos);
+          camLook.copy(desiredLook);
+          camInited = true;
+        } else {
+          camPos.lerp(desiredPos, 1 - Math.exp(-5.0 * dt));
+          camLook.lerp(desiredLook, 1 - Math.exp(-6.5 * dt));
+        }
+        camera.position.copy(camPos);
+        camera.lookAt(camLook);
+
+        return fr;
+      }
+
+      function updateDriving(dt, elapsed) {
+        if (state.dockLockCooldown > 0) state.dockLockCooldown -= dt;
+
+        // Input ramps
+        const targetThrottle = keys.w ? 1 : 0;
+        const targetBrake = keys.s ? 1 : 0;
+        state.throttle = damp(state.throttle, targetThrottle, 6.5, dt);
+        state.brake = damp(state.brake, targetBrake, 7.5, dt);
+        const trimInput = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+        state.playerTrim = damp(state.playerTrim, trimInput, 8, dt);
+
+        if (keys.w && !state.hasMoved) {
+          state.hasMoved = true;
+          ui.startHint.classList.add('hidden');
+        }
+
+        const fr = track.getFrameAt(state.u);
+
+        // Station door boarding sequence
+        if (state.doorPhase !== 'closed') {
+          state.speed = 0;
+          state.doorTimer += dt;
+          const folk = animatedProps.stationFolk[track.stations[(state.nextStationIdx + 1) % 2].id];
+          if (state.doorPhase === 'opening') {
+            state.doorOpenAmt = clamp(state.doorTimer / 0.8, 0, 1);
+            if (state.doorTimer >= 0.8) {
+              state.doorPhase = 'open';
+              state.doorTimer = 0;
+              showSubtitle('Please wait…', 2.4, false);
+            }
+          } else if (state.doorPhase === 'open') {
+            state.doorOpenAmt = 1;
+            // Townsfolk walk smoothly toward the open tram door
+            if (folk) {
+              const p = clamp(state.doorTimer / 1.4, 0, 1);
+              folk.forEach((f, idx) => {
+                if (idx % 2 === 0) {
+                  f.position.x = lerp(f.userData.homeX, 1.9, Math.sin(p * Math.PI));
+                }
+              });
+            }
+            if (state.doorTimer >= 2.2) {
+              // Update passengers aboard (e.g., 10..maxPassengers)
+              const delta = Math.floor(Math.random() * 5) - 1;
+              state.passengers = clamp(state.passengers + delta, 8, state.maxPassengers);
+              syncTramAppearance();
+              state.doorPhase = 'closing';
+              state.doorTimer = 0;
+            }
+          } else if (state.doorPhase === 'closing') {
+            state.doorOpenAmt = 1 - clamp(state.doorTimer / 0.8, 0, 1);
+            if (state.doorTimer >= 0.8) {
+              state.doorPhase = 'closed';
+              state.doorOpenAmt = 0;
+              state.dockLockCooldown = 7.0;
+              showSubtitle(`All aboard. Next: ${track.stations[state.nextStationIdx].name}`, 2.8, false);
+              sound.playBell();
+            }
+          }
+          const updatedFr = updateTramTransform(elapsed, dt);
+          updateHUD(updatedFr);
+          sound.updateDriving(0, updatedFr.wind * 0.4, dt);
+          return;
+        }
+
+        // Physics: throttle power, brake force, slope gravity, gentle drag
+        const slopeGravity = -fr.tangent.y * 8.2;
+        const accelPower = state.throttle * 7.8;
+        const brakeForce = state.brake * 12.2;
+        const drag = state.speed * 0.28 + Math.sign(state.speed) * 0.2;
+
+        let netAccel = accelPower + slopeGravity - drag;
+        if (state.speed > 0.15) {
+          netAccel -= brakeForce;
+        } else if (state.speed < -0.15) {
+          netAccel += brakeForce;
+        } else if (state.brake > 0.3 && state.throttle < 0.1) {
+          state.speed = 0;
+          netAccel = 0;
+        }
+
+        state.speed = clamp(state.speed + netAccel * dt, 0, state.maxSpeed);
+        state.distTraveled += Math.abs(state.speed) * dt;
+        state.u = wrapUnit(state.u + (state.speed * dt) / track.length);
+
+        // Body roll / lateral balance from curves, crosswind, and player A/D trim
+        const speedRatio = state.speed / state.maxSpeed;
+        const curvePush = (fr.curvature - 0.15) * speedRatio * speedRatio * 0.72;
+        const windPush = fr.wind * Math.sin(elapsed * 2.1) * 0.42 * (0.4 + speedRatio * 0.6);
+        const targetLean = clamp(curvePush + windPush - state.playerTrim * 0.55, -1, 1);
+        state.lean = damp(state.lean, targetLean, 6.2, dt);
+
+        // Passenger Leg Comfort system
+        const jerk = Math.abs(netAccel - state.prevAccel);
+        state.prevAccel = netAccel;
+
+        let comfortDrain = 0;
+        // Sudden acceleration / hard braking
+        if (jerk > 3.2 && state.speed > 1.5) comfortDrain += (jerk - 3.2) * 2.4;
+        // Taking elevated curves too fast
+        if (fr.curvature > 0.5 && speedRatio > 0.55) {
+          comfortDrain += (fr.curvature - 0.45) * (speedRatio - 0.48) * 16;
+        }
+        // Crosswind buffeting (reduced by Hearth leaves & Harbor Lanterns upgrades & A/D trim!)
+        if (fr.wind > 0.35 && speedRatio > 0.28) {
+          const trimBonus = Math.abs(state.playerTrim) > 0.3 ? 0.55 : 1.0;
+          comfortDrain += fr.wind * speedRatio * 6.5 * trimBonus;
+        }
+        // Upgrade reductions
+        if (state.ownedUpgrades.hearthLeaves) comfortDrain *= 0.72;
+        if (state.ownedUpgrades.harborLanterns) comfortDrain *= 0.76;
+
+        if (comfortDrain > 0.2) {
+          state.legComfort = clamp(state.legComfort - comfortDrain * dt, 0, 100);
+        } else if (state.speed > 2.5 && Math.abs(state.lean) < 0.32) {
+          // Gentle recovery when driving smoothly in balance
+          state.legComfort = clamp(state.legComfort + 2.2 * dt, 0, 100);
+        }
+
+        // Streak break trigger
+        if (state.legComfort < 58 && !state.streakBrokenThisLeg) {
+          state.streakBrokenThisLeg = true;
+          state.streak = 0;
+          showSubtitle('Streak broken. Find your balance to rebuild your tips.', 4.4, true);
+          sound.playBump();
+        }
+
+        // Check arrival / docking at destination station
+        const dest = track.stations[state.nextStationIdx];
+        const distToDest = Math.abs(signedLoopDist(state.u, dest.u));
+        const kmh = state.speed * 3.6;
+
+        if (state.dockLockCooldown <= 0 && distToDest < 15 && kmh < 14 && state.hasMoved) {
+          // Smooth arrival!
+          state.u = dest.u;
+          state.speed = 0;
+          const baseReward = 40;
+          const comfortBonus = Math.round((state.legComfort / 100) * 35); // smooth run ≈ +75 at arrival!
+          const companionBonus = state.ownedUpgrades.littleCompanion ? 20 : 0;
+          const streakBonus = state.streak > 0 ? Math.min(state.streak * 10, 40) : 0;
+          const total = baseReward + comfortBonus + companionBonus + streakBonus;
+
+          state.coins += total;
+          if (state.legComfort >= 65) {
+            state.streak += 1;
+          } else {
+            state.streak = 1;
+          }
+
+          showBonus(`+${total} at arrival`);
+          showSubtitle(`Doors opening — ${dest.name}`, 2.6, false);
+          sound.playChime([523.25, 659.25, 783.99, 1046.5], 0.11, 0.22);
+
+          // Flip next destination & reset leg comfort for the next route
+          state.nextStationIdx = (state.nextStationIdx + 1) % track.stations.length;
+          state.legComfort = 100;
+          state.streakBrokenThisLeg = false;
+          state.doorPhase = 'opening';
+          state.doorTimer = 0;
+        }
+
+        const updatedFr = updateTramTransform(elapsed, dt);
+        updateHUD(updatedFr);
+        sound.updateDriving(state.speed, updatedFr.wind, dt);
+      }
+
+      // =====================================================================
+      // 14. Input Binding (Keyboard + Mouse + Mobile Touch)
+      // =====================================================================
+      function bindHoldButton(el, keyName) {
+        const down = (e) => {
+          e.preventDefault();
+          sound.unlock();
+          keys[keyName] = true;
+          el.classList.add('active');
+        };
+        const up = () => {
+          keys[keyName] = false;
+          el.classList.remove('active');
+        };
+        el.addEventListener('pointerdown', down);
+        el.addEventListener('pointerup', up);
+        el.addEventListener('pointerleave', up);
+        el.addEventListener('pointercancel', up);
+      }
+
+      bindHoldButton(ui.btnPower, 'w');
+      bindHoldButton(ui.btnBrake, 's');
+      bindHoldButton(ui.btnTrimL, 'a');
+      bindHoldButton(ui.btnTrimR, 'd');
+
+      window.addEventListener('keydown', (e) => {
+        const k = e.key.toLowerCase();
+        if (['w', 'arrowup'].includes(k)) { keys.w = true; ui.btnPower.classList.add('active'); sound.unlock(); }
+        if (['s', 'arrowdown'].includes(k)) { keys.s = true; ui.btnBrake.classList.add('active'); sound.unlock(); }
+        if (['a', 'arrowleft'].includes(k)) { keys.a = true; ui.btnTrimL.classList.add('active'); sound.unlock(); }
+        if (['d', 'arrowright'].includes(k)) { keys.d = true; ui.btnTrimR.classList.add('active'); sound.unlock(); }
+        if (k === 'v' && state.mode === 'driving') {
+          state.viewMode = (state.viewMode + 1) % state.viewNames.length;
+          ui.btnView.textContent = `View: ${state.viewNames[state.viewMode]}`;
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (['w', 'arrowup'].includes(k)) { keys.w = false; ui.btnPower.classList.remove('active'); }
+        if (['s', 'arrowdown'].includes(k)) { keys.s = false; ui.btnBrake.classList.remove('active'); }
+        if (['a', 'arrowleft'].includes(k)) { keys.a = false; ui.btnTrimL.classList.remove('active'); }
+        if (['d', 'arrowright'].includes(k)) { keys.d = false; ui.btnTrimR.classList.remove('active'); }
+      });
+
+      ui.btnView.addEventListener('click', () => {
+        sound.unlock();
+        state.viewMode = (state.viewMode + 1) % state.viewNames.length;
+        ui.btnView.textContent = `View: ${state.viewNames[state.viewMode]}`;
+      });
+
+      ui.btnSound.addEventListener('click', () => {
+        sound.unlock();
+        sound.setEnabled(!sound.enabled);
+        ui.btnSound.textContent = sound.enabled ? 'Sound On' : 'Sound Off';
+      });
+
+      ui.btnWorkshop.addEventListener('click', enterWorkshop);
+      ui.btnWsLeave.addEventListener('click', exitWorkshop);
+      ui.btnWsRefit.addEventListener('click', startWorkshopRefit);
+
+      window.addEventListener('resize', () => {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        renderer.setSize(w, h);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        workshopCamera.aspect = w / h;
+        workshopCamera.updateProjectionMatrix();
+      });
+
+      // =====================================================================
+      // 15. Main Animation Loop
+      // =====================================================================
+      const clock = new THREE.Clock();
+      const cloudDummy = new THREE.Object3D();
+
+      // Snap tram & camera into position before first frame
+      updateTramTransform(0, 0.016);
+      updateHUD(track.getFrameAt(state.u));
+
+      // Fade out loading screen once ready
+      setTimeout(() => {
+        document.getElementById('loading-overlay').classList.add('hidden');
+        showSubtitle('Doors opening — Saltlight Terminus', 2.8, false);
+      }, 260);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.elapsedTime;
+
+        // Shared ocean & twinkling stars & drifting clouds
+        oceanUniforms.uTime.value = elapsed;
+        if (starPoints) {
+          starPoints.material.opacity = 0.78 + Math.sin(elapsed * 0.9) * 0.14;
+        }
+        cloudData.forEach((c, i) => {
+          c.x += c.speed * dt;
+          if (c.x > 620) c.x = -620;
+          c.puffs.forEach((p, j) => {
+            cloudDummy.position.set(c.x + p.ox, c.y + p.oy, c.z + p.oz);
+            cloudDummy.scale.set(p.sx, p.sy, p.sz);
+            cloudDummy.rotation.set(0, i * 0.3, 0);
+            cloudDummy.updateMatrix();
+            cloudMesh.setMatrixAt(i * 3 + j, cloudDummy.matrix);
+          });
+        });
+        cloudMesh.instanceMatrix.needsUpdate = true;
+
+        // Animated station props (beacons, boats, distant orbiting trains)
+        animatedProps.beaconPivots.forEach((bp, i) => {
+          bp.rotation.y = elapsed * (i === 0 ? 0.65 : -0.5);
+        });
+        animatedProps.boats.forEach((boat, i) => {
+          boat.position.y = -1.2 + Math.sin(elapsed * 1.4 + i) * 0.25;
+          boat.rotation.z = Math.sin(elapsed * 1.1 + i) * 0.06;
+        });
+        animatedProps.orbitTrains.forEach((ot) => {
+          ot.angle += ot.speed * dt;
+          ot.mesh.position.set(
+            ot.cx + Math.cos(ot.angle) * ot.r,
+            ot.cy + 1.0,
+            ot.cz + Math.sin(ot.angle) * ot.r
+          );
+          ot.mesh.rotation.y = -ot.angle + (ot.speed > 0 ? Math.PI / 2 : -Math.PI / 2);
+        });
+
+        // Toast timers
+        if (subtitleTimer > 0) {
+          subtitleTimer -= dt;
+          if (subtitleTimer <= 0) ui.subtitle.classList.remove('show');
+        }
+        if (bonusTimer > 0) {
+          bonusTimer -= dt;
+          if (bonusTimer <= 0) ui.bonusPop.classList.remove('show');
+        }
+
+        if (state.mode === 'driving') {
+          updateDriving(dt, elapsed);
+          renderer.render(scene, camera);
+        } else {
+          updateWorkshop(dt, elapsed);
+          renderer.render(scene, workshopCamera);
+        }
+      }
+
+      animate();
+    }
+  </script>
+</body>
+</html>
