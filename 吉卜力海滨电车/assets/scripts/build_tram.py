@@ -29,8 +29,16 @@ import pbr_textures
 
 TEX_DIR = "/tmp/tram_textures"
 ASSETS_DIR = os.path.dirname(SCRIPT_DIR)
+PERSIST_TEX_DIR = os.path.join(ASSETS_DIR, "textures")
 BLEND_OUT = os.path.join(ASSETS_DIR, "blend", "tram.blend")
 GLB_OUT = os.path.join(ASSETS_DIR, "models", "tram.glb")
+
+
+def _resolve_tex(filename):
+    p = os.path.join(PERSIST_TEX_DIR, filename)
+    if os.path.exists(p):
+        return p
+    return os.path.join(TEX_DIR, filename)
 
 
 # ---------------------------------------------------------------------------
@@ -379,22 +387,27 @@ def build_materials(tex_paths):
     M["soil"] = make_simple_mat("Mat_Soil", (0.24, 0.16, 0.11), roughness=0.95)
     M["paper"] = make_simple_mat("Mat_Paper", (0.95, 0.90, 0.78), roughness=0.82)
     M["steel_rail"] = make_simple_mat("Mat_WheelSteel", (0.34, 0.38, 0.42), roughness=0.34, metallic=0.86)
+    M["reflector"] = make_simple_mat("Mat_ReflectorSilver", (0.94, 0.95, 0.96), roughness=0.06, metallic=0.98)
+    M["wisteria_lavender"] = make_simple_mat("Mat_WisteriaLavender", (0.72, 0.62, 0.88), roughness=0.48)
+    M["wisteria_blush"] = make_simple_mat("Mat_WisteriaBlush", (0.94, 0.70, 0.76), roughness=0.48)
+    M["wisteria_cream"] = make_simple_mat("Mat_WisteriaCream", (0.98, 0.93, 0.84), roughness=0.48)
+    M["furin_glass"] = make_simple_mat("Mat_FurinGlass", (0.68, 0.90, 0.96), roughness=0.05, metallic=0.05, alpha=0.34)
     M["cat_dark"] = make_simple_mat("Mat_CatNose", (0.24, 0.15, 0.12), roughness=0.45)
 
-    # Crisp signage textures
-    sign_path = os.path.join(TEX_DIR, "signboard.png")
+    # Crisp signage textures (persistent repo textures preferred)
+    sign_path = _resolve_tex("signboard.png")
     if os.path.exists(sign_path):
         M["signboard"] = make_image_mat("Mat_Signboard", sign_path, roughness=0.32, emission_strength=0.22)
     else:
         M["signboard"] = M["cream"]
 
-    num_path = os.path.join(TEX_DIR, "numberplate_07.png")
+    num_path = _resolve_tex("numberplate_07.png")
     if os.path.exists(num_path):
         M["number07"] = make_image_mat("Mat_NumberPlate07", num_path, roughness=0.28, metallic=0.12)
     else:
         M["number07"] = M["brass"]
 
-    gauge_path = os.path.join(TEX_DIR, "gauge_dial.png")
+    gauge_path = _resolve_tex("gauge_dial.png")
     if os.path.exists(gauge_path):
         M["gauge"] = make_image_mat("Mat_GaugeDial", gauge_path, roughness=0.24, emission_strength=0.05)
     else:
@@ -720,10 +733,10 @@ def build_underframe(parent, M):
     bm_brass = bmesh.new()
 
     # Rounded heavy oak main sill platform
-    sill_pts = rounded_rect_pts(1.20, 3.96, 0.38, corner_seg=7)
+    sill_pts = rounded_rect_pts(1.20, 3.96, 0.38, corner_seg=14)
     add_extruded_solid_z(bm_oak, sill_pts, 0.72, 0.94)
     # Recessed lower chassis skirt beam
-    skirt_pts = rounded_rect_pts(1.12, 3.84, 0.34, corner_seg=6)
+    skirt_pts = rounded_rect_pts(1.12, 3.84, 0.34, corner_seg=14)
     add_extruded_solid_z(bm_iron, skirt_pts, 0.62, 0.72)
 
     # Underbody air tanks & electrical resistor box
@@ -787,20 +800,20 @@ def build_lower_body(parent, M):
     bm_terra = bmesh.new()
     bm_mahog = bmesh.new()
 
-    outer = rounded_rect_pts(1.20, 3.92, 0.40, corner_seg=8)
-    inner = rounded_rect_pts(1.09, 3.81, 0.32, corner_seg=8)
+    outer = rounded_rect_pts(1.20, 3.92, 0.40, corner_seg=14)
+    inner = rounded_rect_pts(1.09, 3.81, 0.32, corner_seg=14)
     add_extruded_ring_shell(bm_enamel, outer, inner, 0.94, 1.88)
 
     # Lower brass skirt molding & dual belt rails flanking terracotta stripe
-    outer_b_lo = rounded_rect_pts(1.225, 3.945, 0.415, corner_seg=8)
-    inner_b_lo = rounded_rect_pts(1.19, 3.91, 0.39, corner_seg=8)
+    outer_b_lo = rounded_rect_pts(1.225, 3.945, 0.415, corner_seg=14)
+    inner_b_lo = rounded_rect_pts(1.19, 3.91, 0.39, corner_seg=14)
     add_extruded_ring_shell(bm_brass, outer_b_lo, inner_b_lo, 0.93, 1.00)
     add_extruded_ring_shell(bm_brass, outer_b_lo, inner_b_lo, 1.66, 1.71)
     add_extruded_ring_shell(bm_brass, outer_b_lo, inner_b_lo, 1.83, 1.885)
 
     # Warm terracotta racing stripe band wrapping the entire tram
-    outer_t = rounded_rect_pts(1.215, 3.935, 0.41, corner_seg=8)
-    inner_t = rounded_rect_pts(1.19, 3.91, 0.39, corner_seg=8)
+    outer_t = rounded_rect_pts(1.215, 3.935, 0.41, corner_seg=14)
+    inner_t = rounded_rect_pts(1.19, 3.91, 0.39, corner_seg=14)
     add_extruded_ring_shell(bm_terra, outer_t, inner_t, 1.71, 1.83)
 
     # Cutout doorway opening indicator: mahogany door threshold/jamb frame on +X side
@@ -821,7 +834,7 @@ def build_lower_body(parent, M):
         # Curved corner quadrants
         for sx in (-1.0, 1.0):
             cx, cy = sx * 0.80, sy * 3.52
-            segs = 8
+            segs = 14
             o_pts, i_pts = [], []
             for k in range(segs + 1):
                 t = k / segs
@@ -861,7 +874,7 @@ def build_lower_body(parent, M):
             add_box(target_bm, 0.0, sy * (3.92 + out_pad - thick * 0.5), (z0 + z1) * 0.5, 1.62, thick, z1 - z0)
             for sx in (-1.0, 1.0):
                 cx, cy = sx * 0.80, sy * 3.52
-                segs = 8
+                segs = 14
                 r_o = 0.40 + out_pad
                 r_i = r_o - thick
                 for k in range(segs):
@@ -979,7 +992,7 @@ def build_upper_cabin(parent, M):
         # Curved corner cream frieze caps & rounded corner pillars
         for sx in (-1.0, 1.0):
             cx, cy = sx * 0.80, sy * 3.52
-            segs = 6
+            segs = 14
             for k in range(segs):
                 a0 = (k / segs) * math.pi * 0.5
                 a1 = ((k + 1) / segs) * math.pi * 0.5
@@ -1019,8 +1032,13 @@ def build_upper_cabin(parent, M):
                 bm_transom.faces.new(vt)
             # Corner cream solid mullion pillars flanking curved corners
             add_box(bm_cream, sx * 0.78, sy * 3.86, (z_bot + z_hdr) * 0.5, 0.14, wall_t, z_hdr - z_bot)
-            # Sill & transom curve bar
-            for rz, tr in ((z_bot + 0.025, 0.04), (z_hdr - 0.14, 0.024)):
+            # Slim vertical mahogany corner seal posts at both ends of curved glass arc (a=0 and a=pi/2)
+            for end_a in (0.0, math.pi * 0.5):
+                px = cx + sx * math.cos(end_a) * 0.345
+                py = cy + sy * math.sin(end_a) * 0.345
+                add_box(bm_frame, px, py, (z_bot + z_hdr) * 0.5, 0.05, 0.05, z_hdr - z_bot)
+            # Sill, transom, and top arch trim curve rails sealing curved corner glazing
+            for rz, tr in ((z_bot + 0.025, 0.04), (z_hdr - 0.14, 0.024), (z_hdr - 0.01, 0.032)):
                 cpts = [
                     Vector((cx + sx * math.cos(a) * 0.345, cy + sy * math.sin(a) * 0.345, rz))
                     for a in [(i / segs) * math.pi * 0.5 for i in range(segs + 1)]
@@ -1183,7 +1201,7 @@ def build_clerestory_roof(parent, M):
             bm_terra.faces.new(vs if not flip else vs[::-1])
 
     # Build soaring arched glass observation skylight dome (rises up to Z = 4.16m!)
-    d_segs_x, d_segs_y = 12, 10
+    d_segs_x, d_segs_y = 20, 16
     d_rings = []
     for j in range(d_segs_y + 1):
         tv = j / d_segs_y
@@ -1208,39 +1226,57 @@ def build_clerestory_roof(parent, M):
         len_arch = math.sin(tv * math.pi) * 0.14
         rib = [
             Vector((tu * 0.79, y, 3.56 + math.cos(tu * math.pi * 0.5) * (0.47 + len_arch)))
-            for tu in [(-1.0 + 2.0 * k / 12) for k in range(13)]
+            for tu in [(-1.0 + 2.0 * k / 18) for k in range(19)]
         ]
-        add_tube_along_points(bm_dome_brass, rib, 0.024 if rj in (0, 5) else 0.017, seg=6)
+        add_tube_along_points(bm_dome_brass, rib, 0.024 if rj in (0, 5) else 0.017, seg=8)
+        # Turned brass rosette bosses at rib-to-ridge & rib-to-side-rail intersections
+        bmesh.ops.create_uvsphere(
+            bm_dome_brass, u_segments=10, v_segments=6, radius=0.032,
+            matrix=Matrix.Translation((0.0, y, 4.035 + len_arch))
+        )
+        for sx in (-1.0, 1.0):
+            bmesh.ops.create_uvsphere(
+                bm_dome_brass, u_segments=10, v_segments=6, radius=0.028,
+                matrix=Matrix.Translation((sx * 0.785, y, 3.565))
+            )
+            mid_z = 3.56 + math.cos(0.45 / 0.78 * math.pi * 0.5) * (0.47 + len_arch)
+            bmesh.ops.create_uvsphere(
+                bm_dome_brass, u_segments=8, v_segments=6, radius=0.022,
+                matrix=Matrix.Translation((sx * 0.45, y, mid_z))
+            )
     # Crest ridge bar + side rails + brass finial crown balls
     spine = [
-        Vector((0.0, dome_y_min + (dome_y_max - dome_y_min) * (k / 10), 4.035 + math.sin((k / 10) * math.pi) * 0.14))
-        for k in range(11)
+        Vector((0.0, dome_y_min + (dome_y_max - dome_y_min) * (k / 16), 4.035 + math.sin((k / 16) * math.pi) * 0.14))
+        for k in range(17)
     ]
-    add_tube_along_points(bm_dome_brass, spine, 0.022, seg=6)
+    add_tube_along_points(bm_dome_brass, spine, 0.022, seg=8)
     for sx in (-1.0, 1.0):
-        add_tube_along_points(bm_dome_brass, [Vector((sx * 0.78, dome_y_min, 3.56)), Vector((sx * 0.78, dome_y_max, 3.56))], 0.024, seg=6)
+        add_tube_along_points(bm_dome_brass, [Vector((sx * 0.78, dome_y_min, 3.56)), Vector((sx * 0.78, dome_y_max, 3.56))], 0.024, seg=8)
         add_tube_along_points(bm_dome_brass, [
-            Vector((sx * 0.45, dome_y_min + (dome_y_max - dome_y_min) * (k / 8), 3.56 + math.cos(0.45 / 0.78 * math.pi * 0.5) * (0.47 + math.sin((k / 8) * math.pi) * 0.14)))
-            for k in range(9)
-        ], 0.013, seg=6)
+            Vector((sx * 0.45, dome_y_min + (dome_y_max - dome_y_min) * (k / 12), 3.56 + math.cos(0.45 / 0.78 * math.pi * 0.5) * (0.47 + math.sin((k / 12) * math.pi) * 0.14)))
+            for k in range(13)
+        ], 0.013, seg=8)
     for fy in (dome_y_min, (dome_y_min + dome_y_max) * 0.5, dome_y_max):
         fz = 4.05 + (0.14 if fy != dome_y_min and fy != dome_y_max else 0.0)
-        bmesh.ops.create_uvsphere(bm_dome_brass, u_segments=10, v_segments=6, radius=0.042, matrix=Matrix.Translation((0, fy, fz + 0.03)))
+        bmesh.ops.create_uvsphere(bm_dome_brass, u_segments=12, v_segments=8, radius=0.045, matrix=Matrix.Translation((0, fy, fz + 0.03)))
 
     # Copper standing-seam ribs arching across remaining solid roof ends
     for ry in (-2.55, -1.75, 2.30, 2.80):
         rib_pts = [
             Vector((tx * half_w * 0.99, ry, 3.56 + math.cos(tx * math.pi * 0.5) * 0.242))
-            for tx in [(-1.0 + 2.0 * k / 8) for k in range(9)]
+            for tx in [(-1.0 + 2.0 * k / 12) for k in range(13)]
         ]
-        add_tube_along_points(bm_copper, rib_pts, 0.015, seg=6)
+        add_tube_along_points(bm_copper, rib_pts, 0.015, seg=8)
 
     link_mesh("Roof_CreamEaves", bm_cream, M["cream"], parent, uv_scale=0.65, bevel_w=0.016, bevel_seg=1)
     link_mesh("Roof_TerracottaCap", bm_terra, M["roof_terra"], parent, uv_scale=0.68, bevel_w=0.01, bevel_seg=1)
     link_mesh("Roof_ClerestoryFrames", bm_mahog, M["mahogany"], parent, uv_scale=1.1, bevel_w=0.006, bevel_seg=1)
     link_mesh("Roof_ClerestoryWindows", bm_glow, M["clerestory_glow"], parent, smooth=False)
     link_mesh("Roof_CopperTrim", bm_copper, M["copper"], parent, uv_scale=1.6)
-    link_mesh("Roof_SkylightGlass", bm_dome_glass, M["glass"], parent)
+    dome_glass_obj = link_mesh("Roof_SkylightGlass", bm_dome_glass, M["glass"], parent)
+    sol_mod = dome_glass_obj.modifiers.new(name="Solidify", type="SOLIDIFY")
+    sol_mod.thickness = 0.014
+    sol_mod.offset = 0.0
     link_mesh("Roof_SkylightBrassRibs", bm_dome_brass, M["brass"], parent, uv_scale=2.8)
 
 
@@ -1323,53 +1359,81 @@ def build_roof_props(parent, M):
     add_box(bm_wk, -0.26, -1.35, rz + 0.17, 0.36, 0.28, 0.22)
     link_mesh("RoofWickerBasket", bm_wk, M["wicker"], parent, uv_scale=2.2, bevel_w=0.026, bevel_seg=3)
 
-    # SIGNATURE Lush Cascading Flower & Vine Curtain (垂瀑花藤) draping from roof eaves!
+    # SIGNATURE Lush Cascading Wisteria Curtain (垂瀑紫藤花幕) draping from roof eaves!
     bm_leaf = bmesh.new()
-    bm_blos_c = bmesh.new()
-    bm_blos_p = bmesh.new()
+    bm_wis_lav = bmesh.new()
+    bm_wis_blush = bmesh.new()
+    bm_wis_cream = bmesh.new()
+
     def add_leaf_blade(bm, pos, rot_euler, size=0.105):
         m = Matrix.Translation(pos) @ Euler(rot_euler, "XYZ").to_matrix().to_4x4()
         p_base = bm.verts.new(m @ Vector((0, 0, 0)))
-        p_l = bm.verts.new(m @ Vector((-size * 0.56, size * 0.55, size * 0.14)))
+        p_l = bm.verts.new(m @ Vector((-size * 0.54, size * 0.55, size * 0.14)))
         p_tip = bm.verts.new(m @ Vector((0, size * 1.48, -size * 0.18)))
-        p_r = bm.verts.new(m @ Vector((size * 0.56, size * 0.55, size * 0.14)))
+        p_r = bm.verts.new(m @ Vector((size * 0.54, size * 0.55, size * 0.14)))
         p_mid = bm.verts.new(m @ Vector((0, size * 0.62, size * 0.02)))
         bm.faces.new((p_base, p_mid, p_l))
         bm.faces.new((p_base, p_r, p_mid))
         bm.faces.new((p_l, p_mid, p_tip))
         bm.faces.new((p_mid, p_r, p_tip))
 
+    def add_cupped_floret(bm, center, scale=0.036, yaw=0.0, petals=5):
+        """Sculpted tiny cupped multi-petal wisteria floret (no icosphere blobs)."""
+        m = Matrix.Translation(center) @ Euler((0.18, 0.0, yaw), "XYZ").to_matrix().to_4x4()
+        v_ctr = bm.verts.new(m @ Vector((0, 0, scale * 0.45)))
+        for pk in range(petals):
+            a0 = 2.0 * math.pi * pk / petals
+            a_mid = a0 + math.pi / petals
+            p_l = bm.verts.new(m @ Vector((math.cos(a0) * scale * 0.72, math.sin(a0) * scale * 0.72, -scale * 0.15)))
+            p_tip = bm.verts.new(m @ Vector((math.cos(a_mid) * scale * 1.18, math.sin(a_mid) * scale * 1.18, -scale * 0.62)))
+            p_r = bm.verts.new(m @ Vector((math.cos(a0 + 2.0 * math.pi / petals) * scale * 0.72, math.sin(a0 + 2.0 * math.pi / petals) * scale * 0.72, -scale * 0.15)))
+            bm.faces.new((v_ctr, p_l, p_tip))
+            bm.faces.new((v_ctr, p_tip, p_r))
+
+    def add_wisteria_raceme(bm, top_pt, length=0.58, florets=13, out_sign=1.0, seed=0):
+        """Gracefully tapering drooping cluster of sculpted cupped florets."""
+        for fi in range(florets):
+            t = fi / max(1, florets - 1)
+            sway_y = math.sin(t * 2.6 + seed * 1.3) * 0.028
+            ang = fi * 2.399 + seed * 0.7
+            rad = (1.0 - t * 0.72) * 0.056
+            fp = top_pt + Vector((out_sign * (0.045 + math.cos(ang) * rad), sway_y + math.sin(ang) * rad, -t * length))
+            sc = 0.054 * (1.0 - t * 0.42)
+            add_cupped_floret(bm, fp, scale=sc, yaw=ang, petals=5 if fi % 2 == 0 else 6)
+
     vine_paths = [
-        # Right side (+X) lush cascade
-        [Vector((0.55, -1.05, 3.84)), Vector((0.86, -1.10, 3.55)), Vector((1.18, -1.14, 3.22)), Vector((1.38, -1.18, 2.84)), Vector((1.42, -1.20, 2.48))],
-        [Vector((0.56, -1.42, 3.82)), Vector((0.92, -1.46, 3.52)), Vector((1.24, -1.50, 3.16)), Vector((1.39, -1.52, 2.74))],
-        [Vector((0.56, -1.80, 3.82)), Vector((0.90, -1.84, 3.52)), Vector((1.22, -1.88, 3.18)), Vector((1.36, -1.90, 2.66)), Vector((1.38, -1.92, 2.38))],
-        [Vector((0.50, -2.22, 3.82)), Vector((0.86, -2.28, 3.52)), Vector((1.18, -2.32, 3.20)), Vector((1.36, -2.34, 2.88))],
-        # Left side (-X) symmetric lush cascade
-        [Vector((-0.55, -1.08, 3.84)), Vector((-0.86, -1.14, 3.55)), Vector((-1.18, -1.18, 3.22)), Vector((-1.38, -1.22, 2.84)), Vector((-1.42, -1.24, 2.44))],
-        [Vector((-0.56, -1.50, 3.82)), Vector((-0.90, -1.55, 3.50)), Vector((-1.22, -1.58, 3.16)), Vector((-1.39, -1.60, 2.68))],
-        [Vector((-0.56, -1.92, 3.82)), Vector((-0.90, -1.96, 3.52)), Vector((-1.22, -2.00, 3.18)), Vector((-1.36, -2.04, 2.78))],
-        [Vector((-0.50, -2.34, 3.82)), Vector((-0.86, -2.38, 3.52)), Vector((-1.16, -2.42, 3.22))],
+        # Right side (+X) 5 lush cascading drapes
+        [Vector((0.55, -0.96, 3.84)), Vector((0.86, -1.00, 3.55)), Vector((1.18, -1.04, 3.22)), Vector((1.38, -1.08, 2.84)), Vector((1.43, -1.10, 2.42))],
+        [Vector((0.56, -1.32, 3.82)), Vector((0.92, -1.36, 3.52)), Vector((1.24, -1.40, 3.16)), Vector((1.39, -1.42, 2.68))],
+        [Vector((0.56, -1.68, 3.82)), Vector((0.90, -1.72, 3.52)), Vector((1.22, -1.76, 3.18)), Vector((1.36, -1.78, 2.66)), Vector((1.39, -1.80, 2.34))],
+        [Vector((0.52, -2.06, 3.82)), Vector((0.88, -2.10, 3.52)), Vector((1.20, -2.14, 3.20)), Vector((1.37, -2.16, 2.82))],
+        [Vector((0.46, -2.42, 3.82)), Vector((0.82, -2.46, 3.54)), Vector((1.14, -2.50, 3.22)), Vector((1.33, -2.54, 2.90))],
+        # Left side (-X) 5 symmetric cascading drapes
+        [Vector((-0.55, -0.98, 3.84)), Vector((-0.86, -1.02, 3.55)), Vector((-1.18, -1.06, 3.22)), Vector((-1.38, -1.10, 2.84)), Vector((-1.43, -1.12, 2.40))],
+        [Vector((-0.56, -1.36, 3.82)), Vector((-0.90, -1.40, 3.50)), Vector((-1.22, -1.44, 3.16)), Vector((-1.39, -1.46, 2.66))],
+        [Vector((-0.56, -1.74, 3.82)), Vector((-0.90, -1.78, 3.52)), Vector((-1.22, -1.82, 3.18)), Vector((-1.37, -1.86, 2.74)), Vector((-1.39, -1.88, 2.38))],
+        [Vector((-0.52, -2.12, 3.82)), Vector((-0.88, -2.16, 3.52)), Vector((-1.18, -2.20, 3.22)), Vector((-1.35, -2.24, 2.84))],
+        [Vector((-0.46, -2.46, 3.82)), Vector((-0.82, -2.50, 3.54)), Vector((-1.12, -2.54, 3.24))],
     ]
+    wis_bms = (bm_wis_lav, bm_wis_blush, bm_wis_cream)
     for v_idx, vpts in enumerate(vine_paths):
-        add_tube_along_points(bm_leaf, vpts, 0.012, seg=5)
+        add_tube_along_points(bm_leaf, vpts, 0.013, seg=6)
         for p_idx in range(len(vpts) - 1):
             p0, p1 = vpts[p_idx], vpts[p_idx + 1]
-            for s in (0.20, 0.55, 0.90):
+            for s in (0.14, 0.42, 0.70, 0.94):
                 pt = p0.lerp(p1, s)
                 side_ang = (1 if (p_idx + int(s * 10) + v_idx) % 2 == 0 else -1)
-                add_leaf_blade(bm_leaf, pt, (0.55 + 0.25 * side_ang, side_ang * 0.4, side_ang * 1.1 + v_idx * 0.5), size=0.115 - p_idx * 0.01)
-                # Hanging wisteria-style flower racemes along outer drapes
-                if p_idx >= 1 and s == 0.55:
-                    target = bm_blos_c if (v_idx + p_idx) % 2 == 0 else bm_blos_p
-                    out_x = 0.04 if pt.x > 0 else -0.04
-                    for drop_i in range(4):
-                        dp = pt + Vector((out_x, (drop_i % 2 - 0.5) * 0.05, -0.055 * drop_i))
-                        rad = 0.040 - drop_i * 0.005
-                        bmesh.ops.create_icosphere(target, subdivisions=1, radius=rad, matrix=Matrix.Translation(dp))
+                add_leaf_blade(bm_leaf, pt, (0.50 + 0.28 * side_ang, side_ang * 0.42, side_ang * 1.15 + v_idx * 0.55), size=0.118 - p_idx * 0.010)
+            if p_idx >= 1:
+                out_sign = 1.0 if vpts[p_idx].x > 0 else -1.0
+                target_bm = wis_bms[(v_idx + p_idx) % 3]
+                r_len = 0.50 if p_idx == 1 else (0.62 if p_idx == 2 else 0.42)
+                add_wisteria_raceme(target_bm, p0.lerp(p1, 0.55), length=r_len, florets=13, out_sign=out_sign, seed=v_idx * 5 + p_idx)
+
     link_mesh("RoofIvy_Leaves", bm_leaf, M["leaf"], parent, uv_scale=3.0)
-    link_mesh("RoofIvy_BlossomsCream", bm_blos_c, M["blossom_cream"], parent)
-    link_mesh("RoofIvy_BlossomsPink", bm_blos_p, M["blossom_pink"], parent)
+    link_mesh("RoofIvy_WisteriaLavender", bm_wis_lav, M["wisteria_lavender"], parent)
+    link_mesh("RoofIvy_WisteriaBlush", bm_wis_blush, M["wisteria_blush"], parent)
+    link_mesh("RoofIvy_WisteriaCream", bm_wis_cream, M["wisteria_cream"], parent)
 
     # ---- Glowing Front & Rear Destination Signboards ("潮光号 · 07 / SALTLIGHT LINE")
     bm_sb_frame = bmesh.new()
@@ -1427,14 +1491,15 @@ def build_lights(parent, M):
     bm_brass = bmesh.new()
     bm_head = bmesh.new()
     bm_tail = bmesh.new()
+    bm_refl = bmesh.new()
+    bm_lens = bmesh.new()
 
     # Large hooded brass locomotive headlight on front (+Y) nose
     prof_housing = [
         (0.11, -0.22), (0.20, -0.18), (0.26, -0.06), (0.27, 0.06), (0.295, 0.08), (0.295, 0.12), (0.255, 0.12)
     ]
-    # Rotate around Z by 90 deg so lathe aligns along +Y
     rings = []
-    seg = 24
+    seg = 32
     for r, yoff in prof_housing:
         ring = []
         for i in range(seg):
@@ -1446,8 +1511,31 @@ def build_lights(parent, M):
             ni = (i + 1) % seg
             bm_brass.faces.new((rings[k][i], rings[k][ni], rings[k + 1][ni], rings[k + 1][i]))
     bm_brass.faces.new(rings[0][::-1])
-    # Proper curved upper brass visor hood matching outer bezel radius (no floating inner cylinder!)
-    v_seg = 16
+
+    # Hollow parabolic silver reflector bowl inside bezel
+    refl_prof = [(0.02, -0.13), (0.09, -0.115), (0.16, -0.075), (0.215, -0.015), (0.246, 0.065), (0.252, 0.09)]
+    r_rings = []
+    for r, yoff in refl_prof:
+        ring = [bm_refl.verts.new((math.cos(2.0 * math.pi * i / seg) * r, 4.02 + yoff, 1.48 + math.sin(2.0 * math.pi * i / seg) * r)) for i in range(seg)]
+        r_rings.append(ring)
+    for k in range(len(r_rings) - 1):
+        for i in range(seg):
+            ni = (i + 1) % seg
+            bm_refl.faces.new((r_rings[k][ni], r_rings[k][i], r_rings[k + 1][i], r_rings[k + 1][ni]))
+
+    # Central warm glowing bulb & brass collar inside parabolic bowl
+    add_cyl(bm_brass, 0.0, 3.91, 1.48, 0.032, 0.07, seg=14, axis="Y")
+    bmesh.ops.create_uvsphere(bm_head, u_segments=16, v_segments=12, radius=0.068,
+                              matrix=Matrix.Translation((0, 3.98, 1.48)) @ Matrix.Diagonal((1.0, 1.25, 1.0, 1.0)))
+
+    # 4 tiny brass bezel latch clips around outer headlight rim
+    for a_clip in (0.785, 2.356, 3.927, 5.498):
+        cx_c = math.cos(a_clip) * 0.296
+        cz_c = 1.48 + math.sin(a_clip) * 0.296
+        add_box(bm_brass, cx_c, 4.115, cz_c, 0.032, 0.065, 0.022, rot=(0, -a_clip, 0))
+
+    # Proper curved upper brass visor hood matching outer bezel radius
+    v_seg = 24
     r_in, r_out = 0.270, 0.296
     y_back, y_front_top = 4.10, 4.29
     rings_v = []
@@ -1455,7 +1543,6 @@ def build_lights(parent, M):
         r_back, r_front = [], []
         for i in range(v_seg + 1):
             a = -0.10 + (math.pi + 0.20) * (i / v_seg)
-            # Peak of visor juts forward further at top (sin(a) = 1), tapering cleanly into rim at sides
             y_ext = y_back + (y_front_top - y_back) * max(0.0, math.sin(a)) ** 0.75
             px = math.cos(a) * rad
             pz = 1.48 + math.sin(a) * rad
@@ -1470,21 +1557,26 @@ def build_lights(parent, M):
         bm_brass.faces.new((ib[i], ib[i + 1], ob[i + 1], ob[i]))
     bm_brass.faces.new((ib[0], ob[0], of[0], if_[0]))
     bm_brass.faces.new((ob[-1], ib[-1], if_[-1], of[-1]))
-    # Glowing convex lens
-    bmesh.ops.create_uvsphere(bm_head, u_segments=18, v_segments=12, radius=0.238,
-                              matrix=Matrix.Translation((0, 4.07, 1.48)) @ Matrix.Diagonal((1.0, 0.32, 1.0, 1.0)))
 
-    # Rear twin ruby taillights (-Y) + front subtle amber corner marker lamps (+Y)
-    for sx in (-0.74, 0.74):
-        add_cyl(bm_brass, sx, -3.93, 1.38, 0.135, 0.08, seg=16, axis="Y")
-        bmesh.ops.create_uvsphere(bm_tail, u_segments=14, v_segments=10, radius=0.105,
-                                  matrix=Matrix.Translation((sx, -3.97, 1.38)) @ Matrix.Diagonal((1.0, 0.45, 1.0, 1.0)))
-        # Upper front amber marker jewels
-        add_cyl(bm_brass, sx * 1.15, 3.86, 2.94, 0.075, 0.06, seg=14, axis="Y")
-        bmesh.ops.create_uvsphere(bm_head, u_segments=12, v_segments=8, radius=0.056,
-                                  matrix=Matrix.Translation((sx * 1.15, 3.89, 2.94)) @ Matrix.Diagonal((1.0, 0.5, 1.0, 1.0)))
+    # Clear convex glass lens sitting proudly in front of reflector bowl
+    bmesh.ops.create_uvsphere(bm_lens, u_segments=24, v_segments=14, radius=0.252,
+                              matrix=Matrix.Translation((0, 4.10, 1.48)) @ Matrix.Diagonal((1.0, 0.24, 1.0, 1.0)))
+
+    # Rear twin ruby taillights (-Y) + front amber marker lamps cleanly on straight brow (±0.62!)
+    for sx in (-1.0, 1.0):
+        add_cyl(bm_brass, sx * 0.74, -3.93, 1.38, 0.135, 0.08, seg=20, axis="Y")
+        bmesh.ops.create_uvsphere(bm_tail, u_segments=16, v_segments=10, radius=0.105,
+                                  matrix=Matrix.Translation((sx * 0.74, -3.97, 1.38)) @ Matrix.Diagonal((1.0, 0.45, 1.0, 1.0)))
+        # Upper front amber marker jewels with recessed brass bezel collar (clear of corner frieze!)
+        mx, my, mz = sx * 0.62, 3.925, 2.96
+        add_cyl(bm_brass, mx, my, mz, 0.086, 0.068, seg=18, axis="Y")
+        add_cyl(bm_brass, mx, my + 0.025, mz, 0.068, 0.03, seg=18, axis="Y")
+        bmesh.ops.create_uvsphere(bm_head, u_segments=14, v_segments=10, radius=0.056,
+                                  matrix=Matrix.Translation((mx, my + 0.036, mz)) @ Matrix.Diagonal((1.0, 0.55, 1.0, 1.0)))
 
     link_mesh("Lights_BrassHousings", bm_brass, M["brass"], parent, uv_scale=2.5)
+    link_mesh("Lights_ReflectorBowl", bm_refl, M["reflector"], parent)
+    link_mesh("Lights_HeadlightLens", bm_lens, M["glass"], parent)
     link_mesh("Lights_HeadlightGlow", bm_head, M["headlight_glow"], parent)
     link_mesh("Lights_TaillightsGlow", bm_tail, M["tail_glow"], parent)
 
@@ -1712,25 +1804,67 @@ def build_rear_observation_deck(parent, M):
     add_tube_along_points(bm_brass, rail_bot_pts, 0.022, seg=6)
     add_tube_along_points(bm_brass, rail_mid_pts, 0.014, seg=6)
 
-    # Vertical turned brass balusters around the open veranda arc
+    # Vertical turned brass balusters + S-scroll filigree rings around the open veranda arc
     for i in range(segs + 1):
         a = (i / segs) * math.pi
         px = math.cos(a) * 1.08
         py = -4.18 - math.sin(a) * 0.82
-        add_cyl(bm_brass, px, py, 1.45, 0.016, 0.84, seg=8, axis="Z")
+        add_cyl(bm_brass, px, py, 1.45, 0.016, 0.84, seg=10, axis="Z")
         if i % 2 == 0 and 0 < i < segs:
-            bmesh.ops.create_uvsphere(bm_brass, u_segments=8, v_segments=6, radius=0.032, matrix=Matrix.Translation((px, py, 1.44)))
+            bmesh.ops.create_uvsphere(bm_brass, u_segments=10, v_segments=8, radius=0.032, matrix=Matrix.Translation((px, py, 1.44)))
+        # Delicate S-scroll brass filigree between balusters
+        if i < segs:
+            a_next = ((i + 1) / segs) * math.pi
+            scroll_pts = []
+            for s_k in range(9):
+                ts = s_k / 8.0
+                am = a + (a_next - a) * ts
+                rad_s = 1.08
+                p_x = math.cos(am) * rad_s
+                p_y = -4.18 - math.sin(am) * 0.82
+                p_z = 1.44 + math.sin(ts * 2.0 * math.pi) * 0.16
+                scroll_pts.append(Vector((p_x, p_y, p_z)))
+            add_tube_along_points(bm_brass, scroll_pts, 0.0085, seg=6)
 
-    # Twin slender turned brass veranda canopy columns + curved awning roof overhang
+    # Twin slender turned brass veranda canopy columns + curved wrought-brass scroll brackets + lanterns
     for sx in (-0.98, 0.98):
-        add_lathe_z(bm_brass, [(0.055, 0.0), (0.042, 0.08), (0.028, 0.16), (0.026, 2.02), (0.044, 2.08), (0.032, 2.16)], seg=10, center=(sx, -4.46, 0.94))
+        add_lathe_z(bm_brass, [(0.055, 0.0), (0.042, 0.08), (0.028, 0.16), (0.026, 2.02), (0.044, 2.08), (0.032, 2.16)], seg=12, center=(sx, -4.46, 0.94))
+        # Decorative S-scroll knee bracket connecting column to veranda canopy
+        br_pts = [
+            Vector((sx, -4.46, 2.52)),
+            Vector((sx, -4.34, 2.66)),
+            Vector((sx, -4.18, 2.86)),
+            Vector((sx, -4.08, 3.00)),
+        ]
+        add_tube_along_points(bm_brass, br_pts, 0.011, seg=6)
         # Hanging warm veranda coach lantern beside each column
         add_tube_along_points(bm_iron, [Vector((sx, -4.46, 2.74)), Vector((sx * 1.12, -4.58, 2.72)), Vector((sx * 1.12, -4.58, 2.58))], 0.012, seg=6)
-        add_lathe_z(bm_brass, [(0.085, 0.0), (0.04, 0.05), (0.01, 0.08)], seg=10, center=(sx * 1.12, -4.58, 2.50))
-        add_lathe_z(bm_glow, [(0.055, 0.0), (0.068, 0.06), (0.052, 0.13)], seg=10, center=(sx * 1.12, -4.58, 2.37))
+        add_lathe_z(bm_brass, [(0.085, 0.0), (0.04, 0.05), (0.01, 0.08)], seg=12, center=(sx * 1.12, -4.58, 2.50))
+        add_lathe_z(bm_glow, [(0.055, 0.0), (0.068, 0.06), (0.052, 0.13)], seg=12, center=(sx * 1.12, -4.58, 2.37))
+
+    # Delicate coastal glass wind chime (furin) + fluttering cream tanzaku strip hanging under rear eaves!
+    bm_furin_glass = bmesh.new()
+    bm_tanzaku = bmesh.new()
+    fx_ch, fy_ch = -0.34, -4.64
+    add_cyl(bm_brass, fx_ch, fy_ch, 2.94, 0.004, 0.18, seg=6, axis="Z")
+    add_lathe_z(bm_furin_glass, [(0.065, 0.0), (0.072, 0.045), (0.056, 0.095), (0.025, 0.12), (0.006, 0.125)], seg=16, center=(fx_ch, fy_ch, 2.73))
+    add_cyl(bm_brass, fx_ch, fy_ch, 2.66, 0.003, 0.16, seg=6, axis="Z")
+    # Gently curling paper strip (tanzaku) catching the sea breeze
+    t_pts = [
+        (fx_ch, fy_ch, 2.58), (fx_ch + 0.01, fy_ch - 0.02, 2.48),
+        (fx_ch + 0.025, fy_ch - 0.055, 2.38), (fx_ch + 0.015, fy_ch - 0.095, 2.28),
+    ]
+    for ti in range(len(t_pts) - 1):
+        p0, p1 = Vector(t_pts[ti]), Vector(t_pts[ti + 1])
+        hw = 0.032
+        v0 = bm_tanzaku.verts.new(p0 + Vector((-hw, 0, 0)))
+        v1 = bm_tanzaku.verts.new(p0 + Vector((hw, 0, 0)))
+        v2 = bm_tanzaku.verts.new(p1 + Vector((hw, 0, 0)))
+        v3 = bm_tanzaku.verts.new(p1 + Vector((-hw, 0, 0)))
+        bm_tanzaku.faces.new((v0, v1, v2, v3))
 
     # Curved overhanging veranda canopy roof (solid closed shell with copper edge trim!)
-    c_segs_u, c_segs_v = 10, 4
+    c_segs_u, c_segs_v = 14, 6
     c_verts_t, c_verts_b = [], []
     for j in range(c_segs_v + 1):
         tv = j / c_segs_v
@@ -1749,23 +1883,38 @@ def build_rear_observation_deck(parent, M):
         for i in range(c_segs_u):
             bm_terra.faces.new((c_verts_t[j][i], c_verts_t[j][i + 1], c_verts_t[j + 1][i + 1], c_verts_t[j + 1][i]))
             bm_terra.faces.new((c_verts_b[j][i + 1], c_verts_b[j][i], c_verts_b[j + 1][i], c_verts_b[j + 1][i + 1]))
-        # Left & right side fascia walls
         bm_terra.faces.new((c_verts_b[j][0], c_verts_t[j][0], c_verts_t[j + 1][0], c_verts_b[j + 1][0]))
         bm_terra.faces.new((c_verts_t[j][-1], c_verts_b[j][-1], c_verts_b[j + 1][-1], c_verts_t[j + 1][-1]))
     for i in range(c_segs_u):
-        # Front & rear fascia walls
         bm_terra.faces.new((c_verts_t[0][i], c_verts_b[0][i], c_verts_b[0][i + 1], c_verts_t[0][i + 1]))
         bm_terra.faces.new((c_verts_b[-1][i], c_verts_t[-1][i], c_verts_t[-1][i + 1], c_verts_b[-1][i + 1]))
-    # Sleek brass fascia drip rail wrapping rear edge
     rear_rim = [v.co.copy() + Vector((0, -0.02, 0)) for v in c_verts_b[-1]]
-    add_tube_along_points(bm_brass, rear_rim, 0.028, seg=6)
+    add_tube_along_points(bm_brass, rear_rim, 0.028, seg=8)
 
-    # Decorative flower planter box resting atop the curved rear railing + lush blooms + proud "07" plaque!
+    # Decorative flower planter box resting atop curved rear railing + sculpted multi-petal blooms + "07" plaque!
     add_box(bm_mahog, 0.0, -4.96, 1.88, 0.74, 0.24, 0.18)
     for fi, fx in enumerate((-0.26, -0.10, 0.08, 0.25)):
-        bmesh.ops.create_icosphere(bm_leaf, subdivisions=1, radius=0.095, matrix=Matrix.Translation((fx, -4.96, 2.00)) @ Matrix.Diagonal((1.2, 0.9, 0.7, 1.0)))
-        bmesh.ops.create_icosphere(bm_pink, subdivisions=1, radius=0.045, matrix=Matrix.Translation((fx + (fi % 2 - 0.5) * 0.05, -5.00, 2.09)))
-        bmesh.ops.create_icosphere(bm_leaf, subdivisions=1, radius=0.065, matrix=Matrix.Translation((fx + 0.04, -5.06, 1.93)) @ Euler((0.6, 0, fi * 0.5)).to_matrix().to_4x4() @ Matrix.Diagonal((0.9, 0.5, 1.6, 1.0)))
+        # Layered leaf sprigs
+        for li in range(3):
+            la = (li - 1) * 0.8 + fi * 0.35
+            m_lf = Matrix.Translation((fx, -4.97 - li * 0.02, 1.99)) @ Euler((0.65, 0.25 * (li - 1), la), "XYZ").to_matrix().to_4x4()
+            p0 = bm_leaf.verts.new(m_lf @ Vector((0, 0, 0)))
+            pl = bm_leaf.verts.new(m_lf @ Vector((-0.055, -0.06, 0.02)))
+            pt = bm_leaf.verts.new(m_lf @ Vector((0, -0.16, -0.04)))
+            pr = bm_leaf.verts.new(m_lf @ Vector((0.055, -0.06, 0.02)))
+            bm_leaf.faces.new((p0, pl, pt, pr))
+        # Sculpted 5-petal cupped flower heads
+        fc = Vector((fx + (fi % 2 - 0.5) * 0.04, -5.00, 2.08 + (fi % 2) * 0.02))
+        m_fl = Matrix.Translation(fc) @ Euler((0.38, 0.0, fi * 1.1), "XYZ").to_matrix().to_4x4()
+        vc = bm_pink.verts.new(m_fl @ Vector((0, 0, -0.01)))
+        for pk in range(5):
+            a0 = 2.0 * math.pi * pk / 5.0
+            am = a0 + math.pi / 5.0
+            vl = bm_pink.verts.new(m_fl @ Vector((math.cos(a0) * 0.035, math.sin(a0) * 0.035, 0.015)))
+            vt = bm_pink.verts.new(m_fl @ Vector((math.cos(am) * 0.062, math.sin(am) * 0.062, 0.028)))
+            vr = bm_pink.verts.new(m_fl @ Vector((math.cos(a0 + 2.0 * math.pi / 5.0) * 0.035, math.sin(a0 + 2.0 * math.pi / 5.0) * 0.035, 0.015)))
+            bm_pink.faces.new((vc, vl, vt))
+            bm_pink.faces.new((vc, vt, vr))
     bm_num_rear = bmesh.new()
     add_box(bm_brass, 0.0, -5.06, 1.56, 0.54, 0.03, 0.28)
     add_rounded_uv_card(bm_num_rear, (0.0, -5.085, 1.56), 0.48, 0.24, "Y-")
@@ -1776,8 +1925,10 @@ def build_rear_observation_deck(parent, M):
     link_mesh("RearDeck_IronSupports", bm_iron, M["iron"], parent, uv_scale=1.8)
     link_mesh("RearDeck_CanopyRoof", bm_terra, M["roof_terra"], parent, uv_scale=0.8)
     link_mesh("RearDeck_LanternGlow", bm_glow, M["lamp_glow"], parent)
+    link_mesh("RearDeck_FurinGlass", bm_furin_glass, M["furin_glass"], parent)
+    link_mesh("RearDeck_FurinTanzaku", bm_tanzaku, M["paper"], parent, smooth=False)
     link_mesh("RearDeck_PlanterLeaves", bm_leaf, M["leaf"], parent)
-    link_mesh("RearDeck_PlanterBlooms", bm_pink, M["blossom_pink"], parent)
+    link_mesh("RearDeck_PlanterBlooms", bm_pink, M["wisteria_blush"], parent)
     link_mesh("RearDeck_NumberPlate", bm_num_rear, M["number07"], parent, uv_mode="preserve")
 
 
@@ -1820,6 +1971,10 @@ def main():
     print(f"Built tram: {total_meshes} mesh objects, {total_tris:,} triangles")
 
     os.makedirs(os.path.dirname(BLEND_OUT), exist_ok=True)
+    try:
+        bpy.ops.file.pack_all()
+    except Exception:
+        pass
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_OUT, compress=True)
     print(f"Saved compressed Blender source: {BLEND_OUT}")
 
